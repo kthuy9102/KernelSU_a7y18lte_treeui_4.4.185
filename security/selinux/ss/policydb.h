@@ -345,15 +345,39 @@ static inline int next_entry(void *buf, struct policy_file *fp, size_t bytes)
 	return 0;
 }
 
-static inline int put_entry(const void *buf, size_t bytes, int num, struct policy_file *fp)
+static inline int put_entry(const void *buf, size_t bytes, int num,
+                            struct policy_file *fp)
 {
-	size_t len = bytes * num;
+        size_t len;
 
-	memcpy(fp->data, buf, len);
-	fp->data += len;
-	fp->len -= len;
+        if (num < 0)
+                return -EINVAL;
 
-	return 0;
+        if (num && bytes > SIZE_MAX / (size_t)num)
+                return -EINVAL;
+
+        len = bytes * (size_t)num;
+
+        /*
+         * Count-only mode: NULL data means len stores the accumulated
+         * serialized size instead of the remaining output capacity.
+         */
+        if (!fp->data) {
+                if (len > SIZE_MAX - fp->len)
+                        return -EOVERFLOW;
+
+                fp->len += len;
+                return 0;
+        }
+
+        if (len > fp->len)
+                return -ENOSPC;
+
+        memcpy(fp->data, buf, len);
+        fp->data += len;
+        fp->len -= len;
+
+        return 0;
 }
 
 static inline char *sym_name(struct policydb *p, unsigned int sym_num, unsigned int element_nr)

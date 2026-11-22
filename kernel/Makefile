@@ -129,3 +129,6 @@ $(obj)/config_data.gz: arch/arm64/configs/jackpotlte-stock_defconfig FORCE
 targets += config_data.h
 $(obj)/config_data.h: $(obj)/config_data.gz FORCE
 	$(call filechk,ikconfiggz)
+
+# KernelSU manual hook
+CFLAGS_reboot.o += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/..

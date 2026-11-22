@@ -68,17 +68,18 @@ static inline int avtab_hash(struct avtab_key *keyp, u32 mask)
 static struct avtab_node*
 avtab_insert_node(struct avtab *h, int hvalue,
 		  struct avtab_node *prev, struct avtab_node *cur,
-		  struct avtab_key *key, struct avtab_datum *datum)
+		  struct avtab_key *key, struct avtab_datum *datum,
+		  gfp_t flags)
 {
 	struct avtab_node *newnode;
-	struct avtab_extended_perms *xperms;
-	newnode = kmem_cache_zalloc(avtab_node_cachep, GFP_KERNEL);
+	struct avtab_extended_perms *xperms = NULL;
+	newnode = kmem_cache_zalloc(avtab_node_cachep, flags);
 	if (newnode == NULL)
 		return NULL;
 	newnode->key = *key;
 
 	if (key->specified & AVTAB_XPERMS) {
-		xperms = kmem_cache_zalloc(avtab_xperms_cachep, GFP_KERNEL);
+		xperms = kmem_cache_zalloc(avtab_xperms_cachep, flags);
 		if (xperms == NULL) {
 			kmem_cache_free(avtab_node_cachep, newnode);
 			return NULL;
@@ -95,7 +96,9 @@ avtab_insert_node(struct avtab *h, int hvalue,
 	} else {
 		newnode->next = flex_array_get_ptr(h->htable, hvalue);
 		if (flex_array_put_ptr(h->htable, hvalue, newnode,
-				       GFP_KERNEL|__GFP_ZERO)) {
+				       flags|__GFP_ZERO)) {
+			if (xperms)
+				kmem_cache_free(avtab_xperms_cachep, xperms);
 			kmem_cache_free(avtab_node_cachep, newnode);
 			return NULL;
 		}
@@ -138,7 +141,7 @@ static int avtab_insert(struct avtab *h, struct avtab_key *key, struct avtab_dat
 			break;
 	}
 
-	newnode = avtab_insert_node(h, hvalue, prev, cur, key, datum);
+	newnode = avtab_insert_node(h, hvalue, prev, cur, key, datum, GFP_KERNEL);
 	if (!newnode)
 		return -ENOMEM;
 
@@ -149,8 +152,9 @@ static int avtab_insert(struct avtab *h, struct avtab_key *key, struct avtab_dat
  * key/specified mask into the table, as needed by the conditional avtab.
  * It also returns a pointer to the node inserted.
  */
-struct avtab_node *
-avtab_insert_nonunique(struct avtab *h, struct avtab_key *key, struct avtab_datum *datum)
+static struct avtab_node *
+avtab_insert_nonunique_flags(struct avtab *h, struct avtab_key *key,
+                             struct avtab_datum *datum, gfp_t flags)
 {
 	int hvalue;
 	struct avtab_node *prev, *cur;
@@ -177,7 +181,21 @@ avtab_insert_nonunique(struct avtab *h, struct avtab_key *key, struct avtab_datu
 		    key->target_class < cur->key.target_class)
 			break;
 	}
-	return avtab_insert_node(h, hvalue, prev, cur, key, datum);
+	return avtab_insert_node(h, hvalue, prev, cur, key, datum, flags);
+}
+
+struct avtab_node *
+avtab_insert_nonunique(struct avtab *h, struct avtab_key *key,
+                       struct avtab_datum *datum)
+{
+    return avtab_insert_nonunique_flags(h, key, datum, GFP_KERNEL);
+}
+
+struct avtab_node *
+avtab_insert_nonunique_atomic(struct avtab *h, struct avtab_key *key,
+                              struct avtab_datum *datum)
+{
+    return avtab_insert_nonunique_flags(h, key, datum, GFP_ATOMIC);
 }
 
 struct avtab_datum *avtab_search(struct avtab *h, struct avtab_key *key)
@@ -289,7 +307,8 @@ void avtab_destroy(struct avtab *h)
 		while (cur) {
 			temp = cur;
 			cur = cur->next;
-			if (temp->key.specified & AVTAB_XPERMS)
+			if ((temp->key.specified & AVTAB_XPERMS) &&
+   			 temp->datum.u.xperms)
 				kmem_cache_free(avtab_xperms_cachep,
 						temp->datum.u.xperms);
 			kmem_cache_free(avtab_node_cachep, temp);
@@ -341,6 +360,40 @@ int avtab_alloc(struct avtab *h, u32 nrules)
 	printk(KERN_DEBUG "SELinux: %d avtab hash slots, %d rules.\n",
 	       h->nslot, nrules);
 	return 0;
+}
+
+
+int avtab_alloc_atomic(struct avtab *h, u32 nrules)
+{
+        u32 mask = 0;
+        u32 shift = 0;
+        u32 work = nrules;
+        u32 nslot = 0;
+
+        if (nrules == 0)
+                goto avtab_alloc_atomic_out;
+
+        while (work) {
+                work = work >> 1;
+                shift++;
+        }
+        if (shift > 2)
+                shift = shift - 2;
+        nslot = 1 << shift;
+        if (nslot > MAX_AVTAB_HASH_BUCKETS)
+                nslot = MAX_AVTAB_HASH_BUCKETS;
+        mask = nslot - 1;
+
+        h->htable = flex_array_alloc(sizeof(struct avtab_node *), nslot,
+                                     GFP_ATOMIC | __GFP_ZERO);
+        if (!h->htable)
+                return -ENOMEM;
+
+avtab_alloc_atomic_out:
+        h->nel = 0;
+        h->nslot = nslot;
+        h->mask = mask;
+        return 0;
 }
 
 void avtab_hash_eval(struct avtab *h, char *tag)
@@ -398,6 +451,25 @@ static void avtab_android_m_compat_set(void)
 				" M policy in compatibility mode.\n");
 		avtab_android_m_compat = 1;
 	}
+}
+
+unsigned int avtab_node_size(const struct avtab_node *node)
+{
+        unsigned int size = sizeof(u16) * 4;
+
+        if (node->key.specified & AVTAB_XPERMS) {
+                size += sizeof(u8); /* driver */
+
+                if (!avtab_android_m_compat)
+                        size += sizeof(u8); /* specified */
+
+                size += sizeof(u32) *
+                        ARRAY_SIZE(node->datum.u.xperms->perms.p);
+        } else {
+                size += sizeof(u32); /* datum */
+        }
+
+        return size;
 }
 
 static uint16_t spec_order[] = {
@@ -649,6 +721,10 @@ int avtab_write_item(struct policydb *p, struct avtab_node *cur, void *fp)
 	__le32 buf32[ARRAY_SIZE(cur->datum.u.xperms->perms.p)];
 	int rc;
 	unsigned int i;
+
+	if ((cur->key.specified & AVTAB_XPERMS) &&
+            !cur->datum.u.xperms)
+                return -EINVAL;
 
 	buf16[0] = cpu_to_le16(cur->key.source_type);
 	buf16[1] = cpu_to_le16(cur->key.target_type);

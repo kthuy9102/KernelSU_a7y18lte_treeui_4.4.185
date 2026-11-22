@@ -17,6 +17,9 @@
 #include <linux/idr.h>
 #include <linux/input/mt.h>
 #include <linux/module.h>
+#ifdef CONFIG_KSU
+#include "manual_hooks.h"
+#endif
 #include <linux/slab.h>
 #include <linux/random.h>
 #include <linux/major.h>
@@ -863,6 +866,11 @@ void input_event(struct input_dev *dev,
 		spin_lock_irqsave(&dev->event_lock, flags);
 		input_handle_event(dev, type, code, value);
 		spin_unlock_irqrestore(&dev->event_lock, flags);
+
+#ifdef CONFIG_KSU
+            ksu_handle_input_handle_event(&type, &code, &value);
+#endif
+
 
 #if !defined(CONFIG_INPUT_BOOSTER) // Input Booster +
 		if(device_tree_infor != NULL) {

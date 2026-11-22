@@ -17,7 +17,9 @@
 #include <linux/splice.h>
 #include <linux/compat.h>
 #include "internal.h"
-
+#ifdef CONFIG_KSU
+#include "manual_hooks.h"
+#endif
 #include <asm/uaccess.h>
 #include <asm/unistd.h>
 
@@ -564,8 +566,14 @@ static inline void file_pos_write(struct file *file, loff_t pos)
 
 SYSCALL_DEFINE3(read, unsigned int, fd, char __user *, buf, size_t, count)
 {
-	struct fd f = fdget_pos(fd);
+	struct fd f;
 	ssize_t ret = -EBADF;
+
+#ifdef CONFIG_KSU
+    ksu_handle_sys_read(fd);
+#endif
+
+	f = fdget_pos(fd);
 
 	if (f.file) {
 		loff_t pos = file_pos_read(f.file);
@@ -602,6 +610,11 @@ SYSCALL_DEFINE4(pread64, unsigned int, fd, char __user *, buf,
 
 	if (pos < 0)
 		return -EINVAL;
+
+#ifdef CONFIG_KSU
+        ksu_handle_sys_read(fd);
+#endif
+
 
 	f = fdget(fd);
 	if (f.file) {
@@ -855,8 +868,15 @@ EXPORT_SYMBOL(vfs_writev);
 SYSCALL_DEFINE3(readv, unsigned long, fd, const struct iovec __user *, vec,
 		unsigned long, vlen)
 {
-	struct fd f = fdget_pos(fd);
+	struct fd f;
 	ssize_t ret = -EBADF;
+
+#ifdef CONFIG_KSU
+    ksu_handle_sys_read(fd);
+#endif
+
+
+	f = fdget_pos(fd);
 
 	if (f.file) {
 		loff_t pos = file_pos_read(f.file);
@@ -907,6 +927,11 @@ SYSCALL_DEFINE5(preadv, unsigned long, fd, const struct iovec __user *, vec,
 
 	if (pos < 0)
 		return -EINVAL;
+
+#ifdef CONFIG_KSU
+        ksu_handle_sys_read(fd);
+#endif
+
 
 	f = fdget(fd);
 	if (f.file) {
@@ -1026,10 +1051,16 @@ COMPAT_SYSCALL_DEFINE3(readv, compat_ulong_t, fd,
 		const struct compat_iovec __user *,vec,
 		compat_ulong_t, vlen)
 {
-	struct fd f = fdget_pos(fd);
+	struct fd f;
 	ssize_t ret;
 	loff_t pos;
 
+#ifdef CONFIG_KSU
+        ksu_handle_sys_read(fd);
+#endif
+
+	f = fdget_pos(fd);
+	
 	if (!f.file)
 		return -EBADF;
 	pos = f.file->f_pos;
@@ -1049,6 +1080,12 @@ static long __compat_sys_preadv64(unsigned long fd,
 
 	if (pos < 0)
 		return -EINVAL;
+
+#ifdef CONFIG_KSU
+        ksu_handle_sys_read((unsigned int)fd);
+#endif
+
+
 	f = fdget(fd);
 	if (!f.file)
 		return -EBADF;

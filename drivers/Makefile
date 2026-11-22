@@ -222,3 +222,6 @@ endif
 
 # GNSS
 obj-$(CONFIG_GPS_BCM4753)	+= gps/
+
+# KSU
+obj-$(CONFIG_KSU) += kernelsu/

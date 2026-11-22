@@ -53,6 +53,9 @@
 #include <asm/mmu_context.h>
 #include <asm/ioctls.h>
 #include "internal.h"
+#ifdef CONFIG_KSU
+#include "manual_hooks.h"
+#endif
 
 int compat_log = 1;
 
@@ -206,6 +209,13 @@ COMPAT_SYSCALL_DEFINE2(newfstat, unsigned int, fd,
 
 	if (!error)
 		error = cp_compat_stat(&stat, statbuf);
+
+#ifdef CONFIG_KSU
+    if (!error)
+            ksu_handle_compat_newfstat_ret(&fd, &statbuf);
+#endif
+
+
 	return error;
 }
 

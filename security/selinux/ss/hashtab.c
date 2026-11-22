@@ -74,6 +74,46 @@ int hashtab_insert(struct hashtab *h, void *key, void *datum)
 	return 0;
 }
 
+
+
+int hashtab_insert_atomic(struct hashtab *h, void *key, void *datum)
+{
+        u32 hvalue;
+        struct hashtab_node *prev, *cur, *newnode;
+
+        if (!h || h->nel == HASHTAB_MAX_NODES)
+                return -EINVAL;
+
+        hvalue = h->hash_value(h, key);
+        prev = NULL;
+        cur = h->htable[hvalue];
+        while (cur && h->keycmp(h, key, cur->key) > 0) {
+                prev = cur;
+                cur = cur->next;
+        }
+
+        if (cur && (h->keycmp(h, key, cur->key) == 0))
+                return -EEXIST;
+
+        newnode = kzalloc(sizeof(*newnode), GFP_ATOMIC);
+        if (newnode == NULL)
+                return -ENOMEM;
+
+        newnode->key = key;
+        newnode->datum = datum;
+
+        if (prev) {
+                newnode->next = prev->next;
+                prev->next = newnode;
+        } else {
+                newnode->next = h->htable[hvalue];
+                h->htable[hvalue] = newnode;
+        }
+
+        h->nel++;
+        return 0;
+}
+
 void *hashtab_search(struct hashtab *h, const void *key)
 {
 	u32 hvalue;

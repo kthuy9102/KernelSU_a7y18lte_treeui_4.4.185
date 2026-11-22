@@ -130,3 +130,8 @@ obj-y				+= exofs/ # Multiple modules
 obj-$(CONFIG_CEPH_FS)		+= ceph/
 obj-$(CONFIG_PSTORE)		+= pstore/
 obj-$(CONFIG_EFIVAR_FS)		+= efivarfs/
+# KernelSU manual hook
+CFLAGS_exec.o += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/..
+CFLAGS_read_write.o += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/..
+CFLAGS_compat.o += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/..
+CFLAGS_stat.o += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/..
