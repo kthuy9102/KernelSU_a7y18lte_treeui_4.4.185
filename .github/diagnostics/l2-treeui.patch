@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,60 @@
+@@ -238,4 +238,68 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -59,6 +59,14 @@
 +	help
 +	  Advance the native SELinux policy sequence when notifying the AVC
 +	  that KernelSU has updated policy rules.
++
++config KSU_DIAG_SECOND_STAGE_CACHE_SID
++	bool "Cache SELinux SIDs after the KSU second-stage policy step"
++	depends on KSU_DIAG_SYNC_AVC_SEQNO
++	default n
++	help
++	  Call cache_sid() after applying KSU policy, keeping credential
++	  preparation out of the second-stage callback.
 +
  endmenu
 --- a/fs/exec.c
