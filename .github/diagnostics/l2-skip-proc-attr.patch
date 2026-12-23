@@ -1,0 +1,20 @@
+--- a/kernel/feature/selinux_hide.c
++++ b/kernel/feature/selinux_hide.c
+@@ -414,6 +414,9 @@
+ 
+ static void ksu_hook_proc_attr_write(void)
+ {
++#ifdef CONFIG_KSU_DIAG_SKIP_PROC_ATTR_HOOK
++    pr_info_once("KSU diagnostic: native proc attr/current handler retained\n");
++#else
+     struct file_operations *fops;
+     int ret;
+ 
+@@ -429,6 +432,7 @@
+     ret = ksu_patch_fops_slot((void **)&fops->write, ksu_proc_pid_attr_write);
+     if (ret)
+         pr_warn("selinux_hide: proc_attr hook failed: %d\n", ret);
++#endif
+ }
+ 
+ static void ksu_hook_transaction_write(void)

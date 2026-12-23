@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,28 @@
+@@ -238,4 +238,36 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -27,6 +27,14 @@
 +	help
 +	  Keep the Android 10+ task_work callback but skip its SELinux and
 +	  credential initialization body. For boot diagnosis only.
++
++config KSU_DIAG_SKIP_PROC_ATTR_HOOK
++	bool "Keep the native proc attr handler during KSU diagnosis"
++	depends on KSU_DIAG_SKIP_SECOND_STAGE_SELINUX
++	default n
++	help
++	  Omit the KernelSU proc attr/current wrapper registration while
++	  retaining the native SELinux handler. For boot diagnosis only.
 +
  endmenu
 --- a/fs/exec.c
