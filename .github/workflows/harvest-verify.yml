@@ -3,13 +3,24 @@ name: Harvest run-4 artifacts + verify (anonymous data channel)
 # Why this exists: artifact zips from run 51213807542 (the run whose
 # "Build Image" step SUCCEEDED after the sepolicy.c fix 5ad651fd) can
 # only be downloaded with repo auth (401/403 anonymously). This workflow
-# re-downloads them with the job's own GITHUB_TOKEN (same-repo artifact
-# read), then reports size/sha256/banner/KernelSU/WireGuard markers as
-# check-run annotations - which ARE readable anonymously - and ALSO tries
-# to publish the files to the ci-artifacts branch. The publish succeeds
-# only if the repo's Settings > Actions > General > Workflow permissions
-# is "Read and write"; if so the files are then anonymously fetchable via
-# raw.githubusercontent.com (that is the byte-delivery channel for M06/M07).
+# re-downloads them, reports size/sha256/banner/KernelSU/WireGuard markers
+# as check-run annotations - which ARE readable anonymously - and ALSO
+# tries to publish the files to the ci-artifacts branch (the byte-delivery
+# channel for M06/M07 if it works).
+#
+# v2 (this file): harvest run 1 (51216504826) failed all three
+# download-artifact steps with "Artifact not found" even though the
+# artifacts exist per the anonymously-readable list API. Two candidate
+# causes, which this version disambiguates empirically:
+#   (a) GITHUB_TOKEN is not auto-exported as an env var in run steps
+#       (then the build-kernel.yml publish steps in runs 2-4 failed on an
+#       EMPTY token, not the permissions ceiling);
+#   (b) the repo's read-only Workflow permissions cap the token's
+#       actions:read, so artifact API calls 404 ("not found").
+# v2 therefore uses raw curl against the artifacts list API with an
+# EXPLICIT env mapping (GH_TOKEN: ${{ github.token }}), annotates the HTTP
+# codes for both token-auth and anonymous calls, and checks whether the
+# bare GITHUB_TOKEN env var is set at all.
 #
 # Trigger: pushes to branch ci-harvest ONLY. Deliberately NOT ci/** so
 # that pushing here does not re-trigger the full build-kernel workflow
@@ -24,46 +35,113 @@ on:
 
 permissions:
   contents: read # git fetch of ci-artifacts (publish step pushes with the same token)
-  actions: read # download-artifact from a previous run
+  actions: read # artifact list/zip API calls
 
 jobs:
   harvest-verify:
     name: Harvest + verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
     defaults:
       run:
         shell: bash
 
     steps:
       # ----------------------------------------------------------------
-      # 1) Re-download the three artifacts of run 51213807542.
-      #    continue-on-error so a download failure does not hide the
-      #    others; the verify step reports exactly what is present.
+      # 1) Diagnostics + raw API download of run 51213807542's artifacts.
+      #    Never exits non-zero: every failure path emits an annotation so
+      #    the report/publish steps still run.
       # ----------------------------------------------------------------
-      - name: Download Image artifact (run 51213807542)
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: Image
-          run-id: 51213807542
-          path: harvested
+      - name: Download run-4 artifacts via API (token + anonymous diagnostic)
+        run: |
+          set -uo pipefail
+          mkdir -p harvested harvested-config harvested-log
+          RUN=51213807542
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${RUN}/artifacts?per_page=20"
+          if [ -n "${GITHUB_TOKEN:-}" ]; then
+            echo "::notice::bare GITHUB_TOKEN env var: PRESENT"
+          else
+            echo "::notice::bare GITHUB_TOKEN env var: EMPTY/UNSET (if so, build-kernel.yml publish steps that used it failed on an empty token)"
+          fi
+          if [ -n "${GH_TOKEN:-}" ]; then
+            echo "::notice::GH_TOKEN (explicit github.token mapping): PRESENT"
+          else
+            echo "::error::GH_TOKEN mapping EMPTY - workflow env broken"
+          fi
+          TOK_CODE=$(curl -s -o /tmp/artifacts-tok.json -w "%{http_code}" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "User-Agent: harvest-verify" "$API")
+          ANON_CODE=$(curl -s -o /tmp/artifacts-anon.json -w "%{http_code}" -H "Accept: application/vnd.github+json" -H "User-Agent: harvest-verify" "$API")
+          echo "::notice::artifact-list HTTP: token=$TOK_CODE anonymous=$ANON_CODE"
+          if [ "$TOK_CODE" != "200" ]; then
+            echo "::error::token cannot list artifacts (HTTP $TOK_CODE; anonymous sees HTTP $ANON_CODE) - under read-only Workflow permissions the token may lack actions:read, so artifact API calls 404. Byte delivery then needs user action: enable Read-and-write permissions, or download artifacts from the run UI."
+            head -c 300 /tmp/artifacts-tok.json | tr -d '\n\r' | sed 's/^/::error::tok-body: /' || true
+            echo
+            exit 0
+          fi
+          # NOTE: the python heredoc body below is written at the SAME
+          # indentation as the surrounding bash (the block-scalar base).
+          # YAML dedents the whole block by that amount, so the python
+          # arrives at column 0 in the script - which is what a verbatim
+          # heredoc needs. Writing it at column 0 in the YAML source would
+          # END the block scalar (harvest v2's first mistake, caught by the
+          # IDE YAML parser before pushing).
+          python3 - <<'PYEOF'
+          import json, os, urllib.request, zipfile, hashlib, shutil
 
-      - name: Download kernel-config artifact (run 51213807542)
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: kernel-config
-          run-id: 51213807542
-          path: harvested-config
+          def sha256_file(p):
+              h = hashlib.sha256()
+              with open(p, "rb") as f:
+                  for chunk in iter(lambda: f.read(1 << 20), b""):
+                      h.update(chunk)
+              return h.hexdigest()
 
-      - name: Download build-log artifact (run 51213807542)
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: build-log
-          run-id: 51213807542
-          path: harvested-log
+          data = json.load(open("/tmp/artifacts-tok.json"))
+          tok = os.environ.get("GH_TOKEN", "")
+          repo = os.environ.get("GITHUB_REPOSITORY", "")
+          dest = {"Image": ("harvested", "Image"),
+                  "kernel-config": ("harvested-config", "config-ci-snapshot"),
+                  "build-log": ("harvested-log", "build.log")}
+          found = [(a.get("name"), a.get("id"), a.get("size_in_bytes"))
+                   for a in data.get("artifacts", []) if a.get("name") in dest]
+          for name, aid, asz in found:
+              url = "https://api.github.com/repos/%s/actions/artifacts/%s/zip" % (repo, aid)
+              req = urllib.request.Request(url, headers={"Authorization": "Bearer " + tok, "User-Agent": "harvest-verify"})
+              zpath = "/tmp/harvest-%s.zip" % name
+              try:
+                  r = urllib.request.urlopen(req, timeout=300)
+                  with open(zpath, "wb") as f:
+                      shutil.copyfileobj(r, f)
+              except Exception as e:
+                  print("::error::zip %s: download failed: %s" % (name, e))
+                  continue
+              d, outname = dest[name]
+              os.makedirs(d, exist_ok=True)
+              outp = os.path.join(d, outname)
+              try:
+                  with zipfile.ZipFile(zpath) as z:
+                      members = [m for m in z.namelist() if not m.endswith("/")]
+                      print("::notice::%s zip: %d member(s): %s" % (name, len(members), ", ".join(members[:4])))
+                      pick = None
+                      base = os.path.basename(outname)
+                      for m in members:
+                          if os.path.basename(m) == base:
+                              pick = m
+                              break
+                      if pick is None and members:
+                          pick = members[0]
+                      if pick is None:
+                          print("::error::%s zip empty" % name)
+                          continue
+                      with z.open(pick) as src, open(outp, "wb") as out:
+                          shutil.copyfileobj(src, out)
+                  print("::notice::%s -> %s size=%d sha256=%s" % (name, outp, os.path.getsize(outp), sha256_file(outp)))
+              except Exception as e:
+                  print("::error::%s extract failed: %s" % (name, e))
+          if not found:
+              print("::error::none of Image/kernel-config/build-log found in artifact list")
+          PYEOF
+          exit 0
 
       # ----------------------------------------------------------------
       # 2) Verify + report. Every datum leaves as an annotation because
@@ -92,9 +170,9 @@ jobs:
             strings -n 16 "$F" | grep -m1 "Linux version" | cut -c1-280 | while IFS= read -r l; do echo "::notice file=Image::banner: $l"; done
             echo "::notice file=Image::kernelsu_strings=$(strings "$F" | grep -ci kernelsu || true)"
             echo "::notice file=Image::wg_version_hits=$(strings "$F" | grep -c '1\.0\.20210219' || true)"
-            strings "$F" | grep -m1 'WireGuard 1\.0\.' | cut -c1-200 | while IFS= read -r l; do echo "::notice file=Image::wg_line: $l"; done
+            strings "$F" | grep -m1 'WireGuard 1\.0\.' | cut -c1-200 | while IFS= read -r l; do echo "::notice file=Image::banner-adjacent: $l"; done
           else
-            echo "::error file=Image::Image not present in harvested/ - artifact download failed (token permissions?)"
+            echo "::error file=Image::Image not present in harvested/ - artifact download failed (see previous step annotations)"
           fi
           C="$W/harvested-config/config-ci-snapshot"
           if [ -f "$C" ]; then
@@ -113,10 +191,8 @@ jobs:
 
       # ----------------------------------------------------------------
       # 3) Publish the harvested files to the ci-artifacts branch (orphan
-      #    history, keeps the 5 newest of each pattern). Only succeeds
-      #    with "Read and write" Workflow permissions; the ::error on push
-      #    failure is the diagnostic. Same pattern as build-kernel.yml's
-      #    publish step (reviewed SOUND).
+      #    history, keeps the 5 newest of each pattern). Uses the explicit
+      #    GH_TOKEN mapping (v2 fix - bare GITHUB_TOKEN may be unset).
       # ----------------------------------------------------------------
       - name: Publish harvested files to ci-artifacts branch
         if: always()
@@ -142,7 +218,7 @@ jobs:
           git init -q -b ci-artifacts || { echo "::error::git init failed"; exit 1; }
           git config user.name "ci-artifacts-bot"
           git config user.email "ci-artifacts-bot@users.noreply.github.com"
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch -q origin ci-artifacts 2>/dev/null || true
           if git rev-parse --verify -q FETCH_HEAD >/dev/null 2>&1; then
             git checkout -q -B ci-artifacts FETCH_HEAD || { echo "::error::checkout FETCH_HEAD failed"; exit 1; }
@@ -161,7 +237,7 @@ jobs:
               echo "  https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/ci-artifacts/logs/config-run51213807542"
               echo "  https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/ci-artifacts/logs/build-run51213807542.log"
             else
-              echo "::error::git push to ci-artifacts failed - repo Settings > Actions > General > Workflow permissions must be 'Read and write' (YAML permissions alone cannot exceed the repo setting)"
+              echo "::error::git push to ci-artifacts failed - check the push output above: empty/rejected token vs read-only Workflow permissions setting (repo setting is the ceiling; YAML permissions cannot exceed it)"
             fi
           else
             echo "nothing new to publish"
