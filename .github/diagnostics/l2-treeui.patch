@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,20 @@
+@@ -238,4 +238,28 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -19,6 +19,14 @@
 +	default 0
 +	help
 +	  0: inactive. 1: read. 2: read, exec and fstat. 3: read and exec.
++
++config KSU_DIAG_SKIP_SECOND_STAGE_SELINUX
++	bool "Skip KSU SELinux initialization for Android second_stage"
++	depends on KSU_DIAG_MANUAL_LEVEL = 3
++	default n
++	help
++	  Keep the Android 10+ task_work callback but skip its SELinux and
++	  credential initialization body. For boot diagnosis only.
 +
  endmenu
 --- a/fs/exec.c
