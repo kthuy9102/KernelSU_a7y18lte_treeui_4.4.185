@@ -1,6 +1,6 @@
 --- a/kernel/runtime/ksud_integration.c
 +++ b/kernel/runtime/ksud_integration.c
-@@ -270,5 +270,15 @@
+@@ -270,5 +270,19 @@
  {
  #ifdef CONFIG_KSU_DIAG_SKIP_SECOND_STAGE_SELINUX
 +#ifdef CONFIG_KSU_DIAG_SECOND_STAGE_POLICY_ONLY
@@ -10,6 +10,10 @@
 +#ifdef CONFIG_KSU_DIAG_SECOND_STAGE_CACHE_SID
 +	cache_sid();
 +	pr_info("KSU diagnostic: second_stage cache_sid returned\n");
++#ifdef CONFIG_KSU_DIAG_SECOND_STAGE_SETUP_CRED
++	setup_ksu_cred();
++	pr_info("KSU diagnostic: second_stage setup_ksu_cred returned\n");
++#endif
 +#endif
 +#else
  	pr_info("KSU diagnostic: second_stage SELinux setup skipped\n");

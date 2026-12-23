@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,68 @@
+@@ -238,4 +238,76 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -67,6 +67,14 @@
 +	help
 +	  Call cache_sid() after applying KSU policy, keeping credential
 +	  preparation out of the second-stage callback.
++
++config KSU_DIAG_SECOND_STAGE_SETUP_CRED
++	bool "Prepare KernelSU credentials after caching SIDs"
++	depends on KSU_DIAG_SECOND_STAGE_CACHE_SID
++	default n
++	help
++	  Call setup_ksu_cred() after policy application and SID caching
++	  while keeping the remaining second-stage calls disabled.
 +
  endmenu
 --- a/fs/exec.c
