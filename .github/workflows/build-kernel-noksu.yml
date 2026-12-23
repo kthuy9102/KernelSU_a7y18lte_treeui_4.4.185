@@ -162,16 +162,18 @@ jobs:
           echo "=== Verifying .config ==="
           cd "$GITHUB_WORKSPACE/kernel"
           rc=0
-          if grep -q "^CONFIG_KSU=n$" .config; then
-            echo "OK: CONFIG_KSU=n"
+          # scripts/config --disable on a tristate produces "# CONFIG_KSU is not set",
+          # on a bool produces "CONFIG_KSU=n". Accept both as "disabled".
+          if grep -qE '^(CONFIG_KSU=n|# CONFIG_KSU is not set)$' .config; then
+            echo "OK: CONFIG_KSU disabled"
           else
-            echo "::error::CONFIG_KSU=n missing from .config (expected =n)"
+            echo "::error::CONFIG_KSU not disabled in .config (expected CONFIG_KSU=n or '# CONFIG_KSU is not set')"
             rc=1
           fi
-          if grep -q "^CONFIG_KSU_MANUAL_HOOK=n$" .config; then
-            echo "OK: CONFIG_KSU_MANUAL_HOOK=n"
+          if grep -qE '^(CONFIG_KSU_MANUAL_HOOK=n|# CONFIG_KSU_MANUAL_HOOK is not set)$' .config; then
+            echo "OK: CONFIG_KSU_MANUAL_HOOK disabled"
           else
-            echo "::error::CONFIG_KSU_MANUAL_HOOK=n missing from .config"
+            echo "::error::CONFIG_KSU_MANUAL_HOOK not disabled in .config"
             rc=1
           fi
           if grep -q "^CONFIG_WIREGUARD=y$" .config; then
@@ -183,7 +185,7 @@ jobs:
           if [ "$rc" -ne 0 ]; then
             exit 1
           fi
-          grep -E '^CONFIG_(KSU|KSU_MANUAL_HOOK|WIREGUARD)=' .config
+          grep -E '^(CONFIG_KSU|CONFIG_KSU_MANUAL_HOOK|CONFIG_WIREGUARD)' .config
 
       # ------------------------------------------------------------------
       # 8) Build the uncompressed arm64 Image.
