@@ -47,7 +47,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read # git fetch of ci-artifacts (publish step pushes with the same token)
+  contents: write # publish step PUSHES to ci-artifacts (v3 failed with contents:read capping the token - my bug; whether the repo-level Workflow permissions setting also caps it is what v4 tests)
   actions: read # artifact list/zip API calls
 
 jobs:
