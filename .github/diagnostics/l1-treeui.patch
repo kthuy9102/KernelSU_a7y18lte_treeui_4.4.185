@@ -1,0 +1,135 @@
+--- a/drivers/Kconfig
++++ b/drivers/Kconfig
+@@ -238,4 +238,12 @@
+ 
+ source "drivers/kernelsu/Kconfig"
+ 
++config KSU_DIAG_INIT_ONLY
++	bool "KernelSU diagnostic init without hooks"
++	depends on KSU=y && KSU_MANUAL_HOOK
++	default n
++	help
++	  Run the built-in KernelSU init without invoking the manual hooks
++	  or registering KernelSU LSM callbacks. For boot diagnosis only.
++
+ endmenu
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -1785,7 +1785,7 @@
+ 	if (IS_ERR(filename))
+ 		return PTR_ERR(filename);
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+     ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+ #endif	
+ 	/*
+--- a/fs/read_write.c
++++ b/fs/read_write.c
+@@ -569,7 +569,7 @@
+ 	struct fd f;
+ 	ssize_t ret = -EBADF;
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+     ksu_handle_sys_read(fd);
+ #endif
+ 
+@@ -611,7 +611,7 @@
+ 	if (pos < 0)
+ 		return -EINVAL;
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+         ksu_handle_sys_read(fd);
+ #endif
+ 
+@@ -871,7 +871,7 @@
+ 	struct fd f;
+ 	ssize_t ret = -EBADF;
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+     ksu_handle_sys_read(fd);
+ #endif
+ 
+@@ -928,7 +928,7 @@
+ 	if (pos < 0)
+ 		return -EINVAL;
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+         ksu_handle_sys_read(fd);
+ #endif
+ 
+@@ -1055,7 +1055,7 @@
+ 	ssize_t ret;
+ 	loff_t pos;
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+         ksu_handle_sys_read(fd);
+ #endif
+ 
+@@ -1081,7 +1081,7 @@
+ 	if (pos < 0)
+ 		return -EINVAL;
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+         ksu_handle_sys_read((unsigned int)fd);
+ #endif
+ 
+--- a/fs/stat.c
++++ b/fs/stat.c
+@@ -311,7 +311,7 @@
+ 	if (!error)
+ 		error = cp_new_stat(&stat, statbuf);
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+         if (!error)
+                 ksu_handle_newfstat_ret(&fd, &statbuf);
+ #endif
+@@ -435,7 +435,7 @@
+ 	if (!error)
+ 		error = cp_new_stat64(&stat, statbuf);
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+     if (!error)
+             ksu_handle_fstat64_ret(&fd, &statbuf);
+ #endif
+--- a/fs/compat.c
++++ b/fs/compat.c
+@@ -210,7 +210,7 @@
+ 	if (!error)
+ 		error = cp_compat_stat(&stat, statbuf);
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+     if (!error)
+             ksu_handle_compat_newfstat_ret(&fd, &statbuf);
+ #endif
+--- a/drivers/input/input.c
++++ b/drivers/input/input.c
+@@ -867,7 +867,7 @@
+ 		input_handle_event(dev, type, code, value);
+ 		spin_unlock_irqrestore(&dev->event_lock, flags);
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+             ksu_handle_input_handle_event(&type, &code, &value);
+ #endif
+ 
+--- a/kernel/reboot.c
++++ b/kernel/reboot.c
+@@ -299,7 +299,7 @@
+ 	char buffer[256];
+ 	int ret = 0;
+ 
+-#ifdef CONFIG_KSU
++#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
+         if (magic1 == KSU_INSTALL_MAGIC1)
+                 return ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
+ #endif
