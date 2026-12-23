@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,76 @@
+@@ -238,4 +238,84 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -75,6 +75,14 @@
 +	help
 +	  Call setup_ksu_cred() after policy application and SID caching
 +	  while keeping the remaining second-stage calls disabled.
++
++config KSU_DIAG_INDEX_NEW_POLICY_TYPES
++	bool "Populate the TreeUI SELinux indexes for new KSU types"
++	depends on KSU_DIAG_SECOND_STAGE_SETUP_CRED
++	default n
++	help
++	  Populate the new type and name slots in the Linux 4.4 policydb
++	  replacement indexes before publishing them.
 +
  endmenu
 --- a/fs/exec.c

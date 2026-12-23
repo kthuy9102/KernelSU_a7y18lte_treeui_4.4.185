@@ -1,0 +1,32 @@
+--- a/kernel/selinux/sepolicy.c
++++ b/kernel/selinux/sepolicy.c
+@@ -1124,6 +1124,18 @@
+                                 goto add_type_fail;
+                 }
+ 
++#ifdef CONFIG_KSU_DIAG_INDEX_NEW_POLICY_TYPES
++                ret = flex_array_put_ptr(new_type_val_to_struct, value - 1,
++                                         type, GFP_ATOMIC);
++                if (ret)
++                        goto add_type_fail;
++
++                ret = flex_array_put_ptr(new_val_to_name_types, value - 1,
++                                         key, GFP_ATOMIC);
++                if (ret)
++                        goto add_type_fail;
++#endif
++
+                 /*
+                  * Track only role bits newly added by this operation,
+                  * so failure can roll them back without clearing old bits.
+@@ -1196,6 +1208,10 @@
+                 flex_array_free(old_type_val_to_struct);
+                 flex_array_free(old_val_to_name_types);
+ 
++#ifdef CONFIG_KSU_DIAG_INDEX_NEW_POLICY_TYPES
++                pr_info("KSU diagnostic: indexed policy type %s (value %u)\n",
++                        key, value);
++#endif
+                 kfree(role_bits_added);
+                 return true;
+ 
