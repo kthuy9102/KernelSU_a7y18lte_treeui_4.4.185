@@ -1,0 +1,238 @@
+name: Build Kernel (a7y18lte / Exynos 7885)
+
+# Triggers: manual dispatch + pushes to ci/** iteration branches.
+# Deliberately NOT triggered by pushes to treeui_treble.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "ci/**"
+
+permissions:
+  contents: read
+
+env:
+  # Official cross-compiler prefix (AndroidKernel.mk:59, build_kernel.sh:4).
+  # The toolchain bin/ dir is prepended to PATH by the
+  # "Install AOSP toolchain (NDK r17c)" step via $GITHUB_PATH.
+  CROSS_COMPILE: aarch64-linux-android-
+  # Exactly the env build_kernel.sh:3-5 exports for the kernel build.
+  ARCH: arm64
+  ANDROID_MAJOR_VERSION: q
+
+jobs:
+  build-kernel:
+    name: Build arm64 Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # ------------------------------------------------------------------
+      # 1) Check out BOTH repos into the layout the committed
+      #    drivers/kernelsu symlink requires. drivers/kernelsu is a git
+      #    symlink (mode 120000, blob 58ba3167, target
+      #    "../../KernelSU-Next/kernel"), so the kernel repo and
+      #    KernelSU-Next MUST be siblings under $GITHUB_WORKSPACE.
+      #    path: kernel on the kernel repo is MANDATORY - without it the
+      #    symlink resolves outside the workspace. A dangling symlink is
+      #    fatal: drivers/Kconfig:239 sources drivers/kernelsu/Kconfig and
+      #    drivers/Makefile:227 has obj-$(CONFIG_KSU) += kernelsu/.
+      # ------------------------------------------------------------------
+      - name: Checkout kernel repo (treeui_treble)
+        uses: actions/checkout@v4
+        with:
+          repository: kthuy9102/KernelSU_a7y18lte_treeui_4.4.185
+          ref: treeui_treble # HEAD at authoring: d48abada2e24bfd76f6d4addb7eb99601533ed9f
+          path: kernel
+          fetch-depth: 1 # kernel repo git history is not used by the build
+
+      - name: Checkout KernelSU-Next (legacy)
+        uses: actions/checkout@v4
+        with:
+          repository: kthuy9102/KernelSU-Next
+          # Must be "legacy" - the repo's default branch is "dev".
+          # HEAD at authoring: 1a4a0ec0c45eb1b9cdfb2883f2f615a3f6004eb9
+          ref: legacy
+          path: KernelSU-Next
+          # Full history required: KernelSU-Next/kernel/Kbuild derives
+          # KSU_VERSION via `git rev-list --count HEAD`; on a shallow clone
+          # it would run `git fetch --unshallow` at make parse time.
+          fetch-depth: 0
+
+      - name: Verify sibling layout and kernelsu symlink
+        run: |
+          set -euo pipefail
+          echo "=== Verifying repo layout (drivers/kernelsu symlink) ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          if [ ! -L drivers/kernelsu ]; then
+            echo "::error::drivers/kernelsu is not a symlink - checkout layout is wrong"
+            exit 1
+          fi
+          echo "symlink target: $(readlink drivers/kernelsu)"
+          if [ ! -f drivers/kernelsu/Kconfig ]; then
+            echo "::error::drivers/kernelsu/Kconfig unreachable - KernelSU-Next checkout missing or misplaced"
+            exit 1
+          fi
+          if [ ! -f arch/arm64/configs/exynos7885-a7y18lte_defconfig ]; then
+            echo "::error::arch/arm64/configs/exynos7885-a7y18lte_defconfig not found"
+            exit 1
+          fi
+          echo "Layout OK."
+
+      # ------------------------------------------------------------------
+      # 2) Host build tools. build-essential + bison + flex are strictly
+      #    required (Kconfig parser); bc/cpio/libelf-dev are defensive per
+      #    research. No libssl-dev (no CONFIG_MODULE_SIG / trusted keyring),
+      #    no dtc (no dtb target is built).
+      # ------------------------------------------------------------------
+      - name: Install host build packages
+        run: |
+          set -euo pipefail
+          echo "=== Installing host build packages ==="
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex bc cpio libelf-dev
+
+      # ------------------------------------------------------------------
+      # 3) Toolchain: the OFFICIAL AOSP aarch64-linux-android-4.9 GCC 4.9.x
+      #    linux-x86_64 prebuilt, bundled verbatim inside NDK r17c - the
+      #    exact toolchain build_kernel.sh references (CROSS_COMPILE prefix
+      #    matches). Real ELF binaries (no python wrapper), needs only
+      #    glibc >= 2.11, so it runs unmodified on ubuntu-24.04.
+      #    Only the toolchain subdirectory (~150 MB of the 709 MB zip) is
+      #    extracted. dl.google.com NDK URLs are permanent.
+      # ------------------------------------------------------------------
+      - name: Install AOSP toolchain (NDK r17c)
+        run: |
+          set -euo pipefail
+          echo "=== Downloading android-ndk-r17c (~709 MB, permanent Google CDN) ==="
+          curl -fL --retry 3 --connect-timeout 30 \
+            -o /tmp/ndk-r17c.zip \
+            https://dl.google.com/android/repository/android-ndk-r17c-linux-x86_64.zip
+          echo "=== Extracting only the aarch64-linux-android-4.9 toolchain ==="
+          mkdir -p "$HOME/tc"
+          unzip -q /tmp/ndk-r17c.zip 'android-ndk-r17c/toolchains/aarch64-linux-android-4.9/*' -d "$HOME/tc"
+          rm -f /tmp/ndk-r17c.zip
+          TC_BIN="$HOME/tc/android-ndk-r17c/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/bin"
+          echo "$TC_BIN" >> "$GITHUB_PATH"
+          echo "=== Toolchain sanity checks ==="
+          "$TC_BIN/aarch64-linux-android-gcc" --version
+          "$TC_BIN/aarch64-linux-android-ld" --version
+          # Smoke-test that cc1 actually runs (catches a broken extraction
+          # or missing runtime libs before a 30+ minute build starts).
+          echo 'int main(void) { return 0; }' > /tmp/tc-smoke.c
+          "$TC_BIN/aarch64-linux-android-gcc" -c /tmp/tc-smoke.c -o /tmp/tc-smoke.o
+          rm -f /tmp/tc-smoke.c /tmp/tc-smoke.o
+          echo "Toolchain OK."
+
+      # ------------------------------------------------------------------
+      # 4) Pre-populate net/wireguard BEFORE any make invocation.
+      #    net/wireguard is NOT tracked in git (git ls-files -> 0), but
+      #    net/Kconfig:83 sources net/wireguard/Kconfig unconditionally
+      #    (INET=y), and scripts/Kbuild.include:378 runs
+      #    scripts/fetch-latest-wireguard.sh at PARSE time of every make
+      #    invocation (including defconfig). The snapshot tarball URL that
+      #    script uses is dead. Pre-populating from the official image's
+      #    WireGuard version (1.0.20210219) and touching .check (24h mtime
+      #    gate in the fetch script) makes the fetch a no-op.
+      #    The sed mirrors fetch-latest-wireguard.sh line 27 verbatim, so
+      #    the result is behaviorally identical to the official fetch.
+      # ------------------------------------------------------------------
+      - name: Pre-populate net/wireguard (1.0.20210219, official image version)
+        run: |
+          set -euo pipefail
+          echo "=== Pre-populating net/wireguard from WireGuard v1.0.20210219 ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          rm -rf net/wireguard && mkdir -p net/wireguard
+          git clone --depth 1 --branch v1.0.20210219 \
+            https://github.com/WireGuard/wireguard-linux-compat /tmp/wg-compat
+          cp -a /tmp/wg-compat/src/. net/wireguard/
+          rm -rf /tmp/wg-compat
+          sed -i 's/tristate/bool/;s/default m/default y/;' net/wireguard/Kconfig
+          touch net/wireguard/.check
+          grep -n "WIREGUARD_VERSION" net/wireguard/version.h
+          head -2 net/wireguard/Kconfig
+
+      # ------------------------------------------------------------------
+      # 5) defconfig - exact invocation verified working locally on MSYS2.
+      #    ARCH and ANDROID_MAJOR_VERSION come from job env (matching
+      #    build_kernel.sh:3-5). The defconfig lists no KSU/WIREGUARD
+      #    entries; those come from Kconfig defaults (KSU default y,
+      #    KSU_MANUAL_HOOK default y if !KPROBES, WIREGUARD default y
+      #    after the sed above).
+      # ------------------------------------------------------------------
+      - name: Generate defconfig
+        run: |
+          set -euo pipefail
+          echo "=== make exynos7885-a7y18lte_defconfig (ARCH=$ARCH, ANDROID_MAJOR_VERSION=$ANDROID_MAJOR_VERSION) ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          make exynos7885-a7y18lte_defconfig
+
+      # ------------------------------------------------------------------
+      # 6) Fail-fast sanity: KSU + WireGuard must be enabled in .config.
+      # ------------------------------------------------------------------
+      - name: Verify .config
+        run: |
+          set -euo pipefail
+          echo "=== Verifying .config ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          rc=0
+          for opt in CONFIG_KSU CONFIG_KSU_MANUAL_HOOK CONFIG_WIREGUARD; do
+            if grep -q "^${opt}=y$" .config; then
+              echo "OK: ${opt}=y"
+            else
+              echo "::error::${opt}=y missing from .config (expected =y)"
+              rc=1
+            fi
+          done
+          if [ "$rc" -ne 0 ]; then
+            exit 1
+          fi
+          grep -E '^CONFIG_(KSU|KSU_MANUAL_HOOK|WIREGUARD)=' .config
+
+      # ------------------------------------------------------------------
+      # 7) Build the uncompressed arm64 Image - exactly what the official
+      #    boot.img kernel payload is (AndroidKernel.mk:69
+      #    KERNEL_BIN := arch/$(KERNEL_ARCH)/boot/Image). In-tree build,
+      #    no modules, no dtb (dtb.img is committed; APPENDED_DTB off).
+      #    CONFIG_DEBUG_INFO=y makes this slow: expect 20-60 min on the
+      #    4-core runner. pipefail propagates make's exit status through
+      #    tee; build.log is written incrementally so it survives a crash.
+      # ------------------------------------------------------------------
+      - name: Build Image
+        run: |
+          set -euo pipefail
+          echo "=== Compiler in use ==="
+          aarch64-linux-android-gcc --version | head -1
+          echo "=== make -j$(nproc) Image ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          make -j"$(nproc)" Image 2>&1 | tee build.log
+          echo "=== Build outputs ==="
+          ls -la arch/arm64/boot/Image .config build.log
+
+      # ------------------------------------------------------------------
+      # 8) Artifacts.
+      # ------------------------------------------------------------------
+      - name: Upload kernel Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Image
+          path: kernel/arch/arm64/boot/Image
+
+      - name: Upload .config
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-config
+          path: kernel/.config
+          if-no-files-found: warn
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: kernel/build.log
+          if-no-files-found: warn
