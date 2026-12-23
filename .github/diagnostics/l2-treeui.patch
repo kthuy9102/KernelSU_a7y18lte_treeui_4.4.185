@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,44 @@
+@@ -238,4 +238,52 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -43,6 +43,14 @@
 +	help
 +	  Omit KSU's SELinux transaction wrapper registration while retaining
 +	  native context and access handlers. For boot diagnosis only.
++
++config KSU_DIAG_SECOND_STAGE_POLICY_ONLY
++	bool "Run only the KSU policy step in second_stage"
++	depends on KSU_DIAG_SKIP_SELINUX_TRANSACTION_HOOK
++	default n
++	help
++	  Run apply_kernelsu_rules() in the Android 10+ second-stage
++	  callback while omitting its other setup calls.
 +
  endmenu
 --- a/fs/exec.c
