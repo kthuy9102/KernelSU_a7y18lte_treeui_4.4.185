@@ -1,0 +1,16 @@
+--- a/kernel/feature/selinux_hide.c
++++ b/kernel/feature/selinux_hide.c
+@@ -434,4 +434,7 @@
+ static void ksu_hook_transaction_write(void)
+ {
++#ifdef CONFIG_KSU_DIAG_SKIP_SELINUX_TRANSACTION_HOOK
++    pr_info_once("KSU diagnostic: native SELinux context/access handlers retained\n");
++#else
+     struct file_operations *fops;
+     int ret;
+@@ -449,4 +452,5 @@
+     if (ret)
+         pr_warn("selinux_hide: patch write failed: %d\n", ret);
++#endif
+ }
+ 

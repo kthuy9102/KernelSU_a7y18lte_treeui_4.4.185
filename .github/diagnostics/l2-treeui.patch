@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,36 @@
+@@ -238,4 +238,44 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -35,6 +35,14 @@
 +	help
 +	  Omit the KernelSU proc attr/current wrapper registration while
 +	  retaining the native SELinux handler. For boot diagnosis only.
++
++config KSU_DIAG_SKIP_SELINUX_TRANSACTION_HOOK
++	bool "Keep native SELinux context and access transactions"
++	depends on KSU_DIAG_SKIP_PROC_ATTR_HOOK
++	default n
++	help
++	  Omit KSU's SELinux transaction wrapper registration while retaining
++	  native context and access handlers. For boot diagnosis only.
 +
  endmenu
 --- a/fs/exec.c
