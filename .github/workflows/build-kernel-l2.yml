@@ -6,6 +6,7 @@ on:
     branches:
       - "ci/ksu-read-only"
       - "ci/ksu-l2-group"
+      - "ci/ksu-read-exec"
 
 permissions:
   contents: write # needed to publish build logs to the ci-artifacts branch
@@ -152,6 +153,7 @@ jobs:
           case "$GITHUB_REF_NAME" in
             ci/ksu-read-only) level=1 ;;
             ci/ksu-l2-group) level=2 ;;
+            ci/ksu-read-exec) level=3 ;;
             *) exit 1 ;;
           esac
           echo "KSU_DIAG_LEVEL=$level" >> "$GITHUB_ENV"
@@ -191,8 +193,11 @@ jobs:
           aarch64-linux-android-nm -u fs/exec.o fs/read_write.o fs/stat.o fs/compat.o drivers/input/input.o kernel/reboot.o > l1-manual-refs.txt
           awk '$1 == "U" && $2 ~ /^ksu_handle_/ { print $2 }' l1-manual-refs.txt | sort -u > actual-hooks.txt
           echo ksu_handle_sys_read > expected-hooks.txt
+          if [ "$KSU_DIAG_LEVEL" -ge 2 ]; then
+            echo ksu_handle_execveat >> expected-hooks.txt
+          fi
           if [ "$KSU_DIAG_LEVEL" = 2 ]; then
-            printf '%s\n' ksu_handle_execveat ksu_handle_newfstat_ret ksu_handle_compat_newfstat_ret ksu_handle_fstat64_ret >> expected-hooks.txt
+            printf '%s\n' ksu_handle_newfstat_ret ksu_handle_compat_newfstat_ret ksu_handle_fstat64_ret >> expected-hooks.txt
           fi
           sort -o expected-hooks.txt expected-hooks.txt
           diff -u expected-hooks.txt actual-hooks.txt

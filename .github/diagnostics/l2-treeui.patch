@@ -15,10 +15,10 @@
 +config KSU_DIAG_MANUAL_LEVEL
 +	int "KernelSU diagnostic manual hook level"
 +	depends on KSU_DIAG_INIT_ONLY
-+	range 0 2
++	range 0 3
 +	default 0
 +	help
-+	  0 keeps all manual calls inactive, 1 enables read, 2 adds exec and fstat.
++	  0: inactive. 1: read. 2: read, exec and fstat. 3: read and exec.
 +
  endmenu
 --- a/fs/exec.c
@@ -95,7 +95,7 @@
  		error = cp_new_stat(&stat, statbuf);
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL >= 2)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2)
          if (!error)
                  ksu_handle_newfstat_ret(&fd, &statbuf);
  #endif
@@ -104,7 +104,7 @@
  		error = cp_new_stat64(&stat, statbuf);
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL >= 2)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2)
      if (!error)
              ksu_handle_fstat64_ret(&fd, &statbuf);
  #endif
@@ -115,7 +115,7 @@
  		error = cp_compat_stat(&stat, statbuf);
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL >= 2)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2)
      if (!error)
              ksu_handle_compat_newfstat_ret(&fd, &statbuf);
  #endif
