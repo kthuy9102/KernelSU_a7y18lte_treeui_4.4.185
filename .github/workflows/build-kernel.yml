@@ -9,7 +9,7 @@ on:
       - "ci/**"
 
 permissions:
-  contents: read
+  contents: write # needed to publish build logs to the ci-artifacts branch
 
 env:
   # Official cross-compiler prefix (AndroidKernel.mk:59, build_kernel.sh:4).
@@ -236,3 +236,38 @@ jobs:
           name: build-log
           path: kernel/build.log
           if-no-files-found: warn
+
+      # ------------------------------------------------------------------
+      # 9) Publish diagnostics to the ci-artifacts branch (orphan history,
+      #    keeps the 5 newest of each file). Artifact downloads via the API
+      #    require repo auth, but this branch is fetchable by anyone with
+      #    git credentials - the fast iteration loop for the operator.
+      # ------------------------------------------------------------------
+      - name: Publish logs to ci-artifacts branch
+        if: always()
+        run: |
+          set -euo pipefail
+          W=/tmp/ci-artifacts
+          rm -rf "$W"; mkdir -p "$W/logs"
+          cd "$GITHUB_WORKSPACE/kernel"
+          cp .config "$W/logs/config-run${GITHUB_RUN_ID}" 2>/dev/null || true
+          cp build.log "$W/logs/build-run${GITHUB_RUN_ID}.log" 2>/dev/null || true
+          if [ -f arch/arm64/boot/Image ]; then
+            cp arch/arm64/boot/Image "$W/logs/Image-run${GITHUB_RUN_ID}"
+          fi
+          cd "$W"
+          git init -q -b ci-artifacts
+          git config user.name "ci-artifacts-bot"
+          git config user.email "ci-artifacts-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q origin ci-artifacts || true
+          if git rev-parse --verify -q FETCH_HEAD >/dev/null; then
+            git checkout -q -B ci-artifacts FETCH_HEAD
+          fi
+          for pat in "build-run*" "config-run*" "Image-run*"; do
+            ls -1t logs/$pat 2>/dev/null | tail -n +6 | xargs -r rm -f
+          done
+          git add -A logs
+          git commit -q -m "run ${GITHUB_RUN_ID} attempt ${{ github.run_attempt }} on ${{ github.ref_name }}" || { echo "nothing new to publish"; exit 0; }
+          git push -q origin ci-artifacts
+          echo "Published diagnostics to ci-artifacts branch."
