@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,52 @@
+@@ -238,4 +238,60 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -51,6 +51,14 @@
 +	help
 +	  Run apply_kernelsu_rules() in the Android 10+ second-stage
 +	  callback while omitting its other setup calls.
++
++config KSU_DIAG_SYNC_AVC_SEQNO
++	bool "Synchronize KernelSU AVC resets with TreeUI policy generation"
++	depends on KSU_DIAG_SECOND_STAGE_POLICY_ONLY
++	default n
++	help
++	  Advance the native SELinux policy sequence when notifying the AVC
++	  that KernelSU has updated policy rules.
 +
  endmenu
 --- a/fs/exec.c

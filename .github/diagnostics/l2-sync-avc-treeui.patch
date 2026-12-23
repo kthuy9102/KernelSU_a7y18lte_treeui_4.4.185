@@ -1,0 +1,35 @@
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -87,6 +87,19 @@
+  * occurs.
+  */
+ static u32 latest_granting;
++
++#ifdef CONFIG_KSU_DIAG_SYNC_AVC_SEQNO
++u32 ksu_treeui_next_policy_seqno(void)
++{
++	unsigned long flags;
++	u32 seqno;
++
++	write_lock_irqsave(&policy_rwlock, flags);
++	seqno = ++latest_granting;
++	write_unlock_irqrestore(&policy_rwlock, flags);
++	return seqno;
++}
++#endif
+ 
+ /* Forward declaration. */
+ static int context_struct_to_string(struct context *context, char **scontext,
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -96,6 +96,10 @@
+ int security_mls_enabled(void);
+ 
+ int security_load_policy(void *data, size_t len);
++
++#ifdef CONFIG_KSU_DIAG_SYNC_AVC_SEQNO
++u32 ksu_treeui_next_policy_seqno(void);
++#endif
+ int security_read_policy(void **data, size_t *len);
+ size_t security_policydb_len(void);
+ 

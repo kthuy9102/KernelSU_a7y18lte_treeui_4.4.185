@@ -1,0 +1,21 @@
+--- a/kernel/selinux/rules.c
++++ b/kernel/selinux/rules.c
+@@ -60,6 +60,8 @@
+ {
+ 	#if defined(KSU_COMPAT_USE_SELINUX_STATE)
+ 	u32 seqno = selinux_state.ss ? ++selinux_state.ss->latest_granting : 1;
++	#elif defined(CONFIG_KSU_DIAG_SYNC_AVC_SEQNO)
++	u32 seqno = ksu_treeui_next_policy_seqno();
+ 	#else
+ 	/* 4.9: no selinux_state; use a monotonic local seqno for AVC/policyload notifications */
+ 	static u32 ksu_avc_seqno = 1;
+@@ -78,6 +80,9 @@
+     selinux_status_update_policyload(&selinux_state, seqno);
+ #endif
+     selinux_xfrm_notify_policyload();
++#ifdef CONFIG_KSU_DIAG_SYNC_AVC_SEQNO
++    pr_info("KSU diagnostic: AVC synchronized to policy seqno %u\n", seqno);
++#endif
+ }
+ 
+ #ifndef SELINUX_POLICY_INSTEAD_SELINUX_SS
