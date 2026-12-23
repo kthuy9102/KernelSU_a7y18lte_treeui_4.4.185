@@ -1,12 +1,12 @@
 name: Build Kernel No-KSU (diagnostic)
 
-# Triggers: pushes to ci/noksu/** iteration branches + manual dispatch.
+# Triggers: pushes to ci/noksu* iteration branches + manual dispatch.
 # Deliberately NOT triggered by pushes to treeui_treble or ci/build-kernel.
 on:
   workflow_dispatch:
   push:
     branches:
-      - "ci/noksu/**"
+      - "ci/noksu*"
 
 permissions:
   contents: write # needed to publish build logs to the ci-artifacts branch
