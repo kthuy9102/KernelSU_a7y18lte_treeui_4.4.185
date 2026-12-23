@@ -1,0 +1,304 @@
+name: Build KernelSU manual-hook diagnostics
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "ci/ksu-read-only"
+      - "ci/ksu-l2-group"
+
+permissions:
+  contents: write # needed to publish build logs to the ci-artifacts branch
+
+env:
+  # Official cross-compiler prefix (AndroidKernel.mk:59, build_kernel.sh:4).
+  CROSS_COMPILE: aarch64-linux-android-
+  # Exactly the env build_kernel.sh:3-5 exports for the kernel build.
+  ARCH: arm64
+  ANDROID_MAJOR_VERSION: q
+
+jobs:
+  build-kernel-l2:
+    name: Build arm64 Image (KSU manual-hook diagnostic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # ------------------------------------------------------------------
+      # 1) Check out BOTH repos into the layout the committed
+      #    drivers/kernelsu symlink requires.
+      # ------------------------------------------------------------------
+      - name: Checkout diagnostic commit
+        uses: actions/checkout@v4
+
+      - name: Checkout kernel repo (treeui_treble)
+        uses: actions/checkout@v4
+        with:
+          repository: kthuy9102/KernelSU_a7y18lte_treeui_4.4.185
+          ref: d48abada2e24bfd76f6d4addb7eb99601533ed9f # treeui_treble used by run 4
+          path: kernel
+          fetch-depth: 1 # kernel repo git history is not used by the build
+
+      - name: Checkout KernelSU-Next (legacy)
+        uses: actions/checkout@v4
+        with:
+          repository: kthuy9102/KernelSU-Next
+          ref: 5ad651fd8936a16e159d81d360b67d356e8917f3 # legacy used by run 4
+          path: KernelSU-Next
+          # Full history required: KernelSU-Next/kernel/Kbuild derives
+          # KSU_VERSION via `git rev-list --count HEAD`; on a shallow clone
+          # it would run `git fetch --unshallow` at make parse time.
+          fetch-depth: 0
+
+      - name: Apply the manual-hook isolation patches
+        run: |
+          set -euo pipefail
+          patches="$GITHUB_WORKSPACE/.github/diagnostics"
+          git -C "$GITHUB_WORKSPACE/kernel" apply --check "$patches/l2-treeui.patch"
+          git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply --check "$patches/l1-ksu.patch"
+          git -C "$GITHUB_WORKSPACE/kernel" apply "$patches/l2-treeui.patch"
+          git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l1-ksu.patch"
+
+      - name: Verify sibling layout and kernelsu symlink
+        run: |
+          set -euo pipefail
+          echo "=== Verifying repo layout (drivers/kernelsu symlink) ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          if [ ! -L drivers/kernelsu ]; then
+            echo "::error::drivers/kernelsu is not a symlink - checkout layout is wrong"
+            exit 1
+          fi
+          echo "symlink target: $(readlink drivers/kernelsu)"
+          if [ ! -f drivers/kernelsu/Kconfig ]; then
+            echo "::error::drivers/kernelsu/Kconfig unreachable - KernelSU-Next checkout missing or misplaced"
+            exit 1
+          fi
+          if [ ! -f arch/arm64/configs/exynos7885-a7y18lte_defconfig ]; then
+            echo "::error::arch/arm64/configs/exynos7885-a7y18lte_defconfig not found"
+            exit 1
+          fi
+          echo "Layout OK."
+
+      # ------------------------------------------------------------------
+      # 2) Host build tools.
+      # ------------------------------------------------------------------
+      - name: Install host build packages
+        run: |
+          set -euo pipefail
+          echo "=== Installing host build packages ==="
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex bc cpio libelf-dev
+
+      # ------------------------------------------------------------------
+      # 3) Toolchain: the OFFICIAL AOSP aarch64-linux-android-4.9 GCC 4.9.x
+      #    linux-x86_64 prebuilt, bundled verbatim inside NDK r17c.
+      # ------------------------------------------------------------------
+      - name: Install AOSP toolchain (NDK r17c)
+        run: |
+          set -euo pipefail
+          echo "=== Downloading android-ndk-r17c (~709 MB, permanent Google CDN) ==="
+          curl -fL --retry 3 --connect-timeout 30 \
+            -o /tmp/ndk-r17c.zip \
+            https://dl.google.com/android/repository/android-ndk-r17c-linux-x86_64.zip
+          echo "=== Extracting only the aarch64-linux-android-4.9 toolchain ==="
+          mkdir -p "$HOME/tc"
+          unzip -q /tmp/ndk-r17c.zip 'android-ndk-r17c/toolchains/aarch64-linux-android-4.9/*' -d "$HOME/tc"
+          rm -f /tmp/ndk-r17c.zip
+          TC_BIN="$HOME/tc/android-ndk-r17c/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/bin"
+          echo "$TC_BIN" >> "$GITHUB_PATH"
+          echo "=== Toolchain sanity checks ==="
+          "$TC_BIN/aarch64-linux-android-gcc" --version
+          "$TC_BIN/aarch64-linux-android-ld" --version
+          echo 'int main(void) { return 0; }' > /tmp/tc-smoke.c
+          "$TC_BIN/aarch64-linux-android-gcc" -c /tmp/tc-smoke.c -o /tmp/tc-smoke.o
+          rm -f /tmp/tc-smoke.c /tmp/tc-smoke.o
+          echo "Toolchain OK."
+
+      # ------------------------------------------------------------------
+      # 4) Pre-populate net/wireguard BEFORE any make invocation.
+      # ------------------------------------------------------------------
+      - name: Pre-populate net/wireguard (1.0.20210219, official image version)
+        run: |
+          set -euo pipefail
+          echo "=== Pre-populating net/wireguard from WireGuard v1.0.20210219 ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          rm -rf net/wireguard && mkdir -p net/wireguard
+          git clone --depth 1 --branch v1.0.20210219 \
+            https://github.com/WireGuard/wireguard-linux-compat /tmp/wg-compat
+          cp -a /tmp/wg-compat/src/. net/wireguard/
+          rm -rf /tmp/wg-compat
+          sed -i 's/tristate/bool/;s/default m/default y/;' net/wireguard/Kconfig
+          touch net/wireguard/.check
+          grep -n "WIREGUARD_VERSION" net/wireguard/version.h
+          head -2 net/wireguard/Kconfig
+
+      # ------------------------------------------------------------------
+      # 5) defconfig - exact invocation verified working locally on MSYS2.
+      # ------------------------------------------------------------------
+      - name: Generate defconfig
+        run: |
+          set -euo pipefail
+          echo "=== make exynos7885-a7y18lte_defconfig (ARCH=$ARCH, ANDROID_MAJOR_VERSION=$ANDROID_MAJOR_VERSION) ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          make exynos7885-a7y18lte_defconfig
+
+      - name: Select manual hook level
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/kernel"
+          case "$GITHUB_REF_NAME" in
+            ci/ksu-read-only) level=1 ;;
+            ci/ksu-l2-group) level=2 ;;
+            *) exit 1 ;;
+          esac
+          echo "KSU_DIAG_LEVEL=$level" >> "$GITHUB_ENV"
+          scripts/config --enable KSU_DIAG_INIT_ONLY --set-val KSU_DIAG_MANUAL_LEVEL "$level"
+          make olddefconfig
+
+      # ------------------------------------------------------------------
+      # 8) Build the uncompressed arm64 Image.
+      # ------------------------------------------------------------------
+      - name: Build Image (KSU manual-hook diagnostic)
+        run: |
+          set -euo pipefail
+          echo "=== Compiler in use ==="
+          aarch64-linux-android-gcc --version | head -1
+          echo "=== make -j$(nproc) Image ==="
+          cd "$GITHUB_WORKSPACE/kernel"
+          make -j"$(nproc)" Image 2>&1 | tee build-l2.log
+          echo "=== Build outputs ==="
+          ls -la arch/arm64/boot/Image .config build-l2.log
+
+      - name: Verify final config and linked kernel symbols
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/kernel"
+          for option in KSU KSU_MANUAL_HOOK KSU_DIAG_INIT_ONLY SECURITY_SELINUX_NEVER_ENFORCE WIREGUARD; do
+            grep -x "CONFIG_$option=y" .config
+          done
+          for option in KSU_KPROBES_HOOK KSU_SYSCALL_TABLE_HOOK; do
+            case "$(scripts/config --state "$option")" in
+              n|undef) ;;
+              *) exit 1 ;;
+            esac
+          done
+          grep -x "CONFIG_KSU_DIAG_MANUAL_LEVEL=$KSU_DIAG_LEVEL" .config
+          grep -E ' [tT] kernelsu_init$' System.map
+          grep -E ' __initcall_kernelsu_init[0-9]' System.map
+          aarch64-linux-android-nm -u fs/exec.o fs/read_write.o fs/stat.o fs/compat.o drivers/input/input.o kernel/reboot.o > l1-manual-refs.txt
+          awk '$1 == "U" && $2 ~ /^ksu_handle_/ { print $2 }' l1-manual-refs.txt | sort -u > actual-hooks.txt
+          echo ksu_handle_sys_read > expected-hooks.txt
+          if [ "$KSU_DIAG_LEVEL" = 2 ]; then
+            printf '%s\n' ksu_handle_execveat ksu_handle_newfstat_ret ksu_handle_compat_newfstat_ret ksu_handle_fstat64_ret >> expected-hooks.txt
+          fi
+          sort -o expected-hooks.txt expected-hooks.txt
+          diff -u expected-hooks.txt actual-hooks.txt
+          cat actual-hooks.txt
+          aarch64-linux-android-nm -u drivers/kernelsu/core/init.o > l1-init-refs.txt
+          if grep -E ' U ksu_lsm_hook_init$' l1-init-refs.txt; then
+            echo "::error::KernelSU init still references LSM hook registration"
+            exit 1
+          fi
+          grep -F 'KernelSU-Next version: 33329' build-l2.log
+          echo "KSU initcall linked. Only expected manual references are present and KSU LSM registration is inactive."
+          sha256sum .config System.map arch/arm64/boot/Image
+
+      # ------------------------------------------------------------------
+      # 9) Artifacts.
+      # ------------------------------------------------------------------
+      - name: Surface build errors as annotations
+        if: failure()
+        run: |
+          set +e
+          cd "$GITHUB_WORKSPACE/kernel" || exit 0
+          if [ ! -f build-l2.log ]; then echo "::error::build-l2.log missing after Build step"; exit 0; fi
+          echo "=== error lines (up to 40) ==="
+          grep -nE "error:|Error [0-9]+|\*\*\*|fatal:" build-l2.log | head -40 | cut -c1-400 | while IFS= read -r l; do echo "::error file=build-l2.log::${l}"; done
+          echo "=== last 25 lines ==="
+          tail -25 build-l2.log | cut -c1-400 | while IFS= read -r l; do echo "::warning file=build-l2.log::${l}"; done
+          exit 0
+
+      - name: Stage .config under a non-dot name
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE/kernel" || exit 0
+          if [ -f .config ]; then
+            cp .config config-l2-snapshot
+            echo ".config present ($(wc -l < .config) lines) - staged as config-l2-snapshot"
+          else
+            echo "::error::.config is MISSING from kernel/ after the build"
+            ls -la | head -20
+          fi
+          exit 0
+
+      - name: Upload kernel Image (KSU manual-hook diagnostic)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Image-l2
+          path: kernel/arch/arm64/boot/Image
+
+      - name: Upload kernel symbol map (KSU manual-hook diagnostic)
+        uses: actions/upload-artifact@v4
+        with:
+          name: System-map-l2
+          path: kernel/System.map
+          if-no-files-found: error
+
+      - name: Upload .config (KSU manual-hook diagnostic)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-config-l2
+          path: kernel/config-l2-snapshot
+          if-no-files-found: warn
+
+      - name: Upload build log (KSU manual-hook diagnostic)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-l2
+          path: kernel/build-l2.log
+          if-no-files-found: warn
+
+      # ------------------------------------------------------------------
+      # 10) Publish diagnostics to the ci-artifacts branch.
+      # ------------------------------------------------------------------
+      - name: Publish logs to ci-artifacts branch
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          W=/tmp/ci-artifacts-l2
+          rm -rf "$W"; mkdir -p "$W/logs"
+          cd "$GITHUB_WORKSPACE/kernel" || exit 1
+          cp .config "$W/logs/config-l2-run${GITHUB_RUN_ID}" 2>/dev/null || true
+          cp build-l2.log "$W/logs/build-l2-run${GITHUB_RUN_ID}.log" 2>/dev/null || true
+          if [ -f arch/arm64/boot/Image ]; then
+            cp arch/arm64/boot/Image "$W/logs/Image-l2-run${GITHUB_RUN_ID}"
+          fi
+          cp System.map "$W/logs/System-map-l2-run${GITHUB_RUN_ID}" 2>/dev/null || true
+          cd "$W" || exit 1
+          git init -q -b ci-artifacts || { echo "::error::git init failed"; exit 1; }
+          git config user.name "ci-artifacts-bot"
+          git config user.email "ci-artifacts-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q origin ci-artifacts 2>/dev/null || true
+          if git rev-parse --verify -q FETCH_HEAD >/dev/null 2>&1; then
+            git checkout -q -B ci-artifacts FETCH_HEAD || { echo "::error::checkout FETCH_HEAD failed"; exit 1; }
+          fi
+          git add -A logs || { echo "::error::git add logs failed"; exit 1; }
+          if git commit -q -m "run ${GITHUB_RUN_ID} attempt ${{ github.run_attempt }} on ${{ github.ref_name }}"; then
+            if git push origin ci-artifacts 2>&1 | sed 's/^/push: /'; then
+              echo "Published diagnostics to ci-artifacts branch."
+            else
+              echo "::error::git push to ci-artifacts failed (check Workflow permissions setting: needs Read and write)"
+              exit 1
+            fi
+          else
+            echo "nothing new to publish"
+          fi
+          exit 0
