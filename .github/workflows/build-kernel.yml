@@ -1,12 +1,12 @@
 name: Build Kernel (a7y18lte / Exynos 7885)
 
-# Triggers: manual dispatch + pushes to ci/** iteration branches.
-# Deliberately NOT triggered by pushes to treeui_treble.
+# Triggers: manual dispatch + pushes to ci/build-kernel iteration branch.
+# Deliberately NOT triggered by pushes to treeui_treble or ci/noksu/** (diagnostic branches).
 on:
   workflow_dispatch:
   push:
     branches:
-      - "ci/**"
+      - "ci/build-kernel"
 
 permissions:
   contents: write # needed to publish build logs to the ci-artifacts branch
