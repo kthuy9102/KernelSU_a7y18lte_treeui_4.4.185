@@ -215,6 +215,31 @@ jobs:
       # ------------------------------------------------------------------
       # 8) Artifacts.
       # ------------------------------------------------------------------
+      - name: Surface build errors as annotations
+        if: failure()
+        run: |
+          set +e
+          cd "$GITHUB_WORKSPACE/kernel" || exit 0
+          if [ ! -f build.log ]; then echo "::error::build.log missing after Build step"; exit 0; fi
+          echo "=== error lines (up to 40) ==="
+          grep -nE "error:|Error [0-9]+|\*\*\*|fatal:" build.log | head -40 | cut -c1-400 | while IFS= read -r l; do echo "::error file=build.log::${l}"; done
+          echo "=== last 25 lines ==="
+          tail -25 build.log | cut -c1-400 | while IFS= read -r l; do echo "::warning file=build.log::${l}"; done
+          exit 0
+
+      - name: Stage .config under a non-dot name
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE/kernel" || exit 0
+          if [ -f .config ]; then
+            cp .config config-ci-snapshot
+            echo ".config present ($(wc -l < .config) lines) - staged as config-ci-snapshot"
+          else
+            echo "::error::.config is MISSING from kernel/ after the build (was present before - step 9 verified it)"
+            ls -la | head -20
+          fi
+          exit 0
+
       - name: Upload kernel Image
         uses: actions/upload-artifact@v4
         with:
@@ -226,7 +251,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kernel-config
-          path: kernel/.config
+          path: kernel/config-ci-snapshot
           if-no-files-found: warn
 
       - name: Upload build log
@@ -246,28 +271,39 @@ jobs:
       - name: Publish logs to ci-artifacts branch
         if: always()
         run: |
-          set -euo pipefail
+          set -uo pipefail
           W=/tmp/ci-artifacts
           rm -rf "$W"; mkdir -p "$W/logs"
-          cd "$GITHUB_WORKSPACE/kernel"
+          cd "$GITHUB_WORKSPACE/kernel" || exit 1
           cp .config "$W/logs/config-run${GITHUB_RUN_ID}" 2>/dev/null || true
           cp build.log "$W/logs/build-run${GITHUB_RUN_ID}.log" 2>/dev/null || true
           if [ -f arch/arm64/boot/Image ]; then
             cp arch/arm64/boot/Image "$W/logs/Image-run${GITHUB_RUN_ID}"
           fi
-          cd "$W"
-          git init -q -b ci-artifacts
+          cd "$W" || exit 1
+          git init -q -b ci-artifacts || { echo "::error::git init failed"; exit 1; }
           git config user.name "ci-artifacts-bot"
           git config user.email "ci-artifacts-bot@users.noreply.github.com"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q origin ci-artifacts || true
-          if git rev-parse --verify -q FETCH_HEAD >/dev/null; then
-            git checkout -q -B ci-artifacts FETCH_HEAD
+          git fetch -q origin ci-artifacts 2>/dev/null || true
+          if git rev-parse --verify -q FETCH_HEAD >/dev/null 2>&1; then
+            git checkout -q -B ci-artifacts FETCH_HEAD || { echo "::error::checkout FETCH_HEAD failed"; exit 1; }
           fi
           for pat in "build-run*" "config-run*" "Image-run*"; do
-            ls -1t logs/$pat 2>/dev/null | tail -n +6 | xargs -r rm -f
+            found=$(ls -1t "logs/$pat" 2>/dev/null || true)
+            if [ -n "$found" ]; then
+              echo "$found" | tail -n +6 | xargs -r rm -f || true
+            fi
           done
-          git add -A logs
-          git commit -q -m "run ${GITHUB_RUN_ID} attempt ${{ github.run_attempt }} on ${{ github.ref_name }}" || { echo "nothing new to publish"; exit 0; }
-          git push -q origin ci-artifacts
-          echo "Published diagnostics to ci-artifacts branch."
+          git add -A logs || { echo "::error::git add logs failed"; exit 1; }
+          if git commit -q -m "run ${GITHUB_RUN_ID} attempt ${{ github.run_attempt }} on ${{ github.ref_name }}"; then
+            if git push origin ci-artifacts 2>&1 | sed 's/^/push: /'; then
+              echo "Published diagnostics to ci-artifacts branch."
+            else
+              echo "::error::git push to ci-artifacts failed (check Workflow permissions setting: needs Read and write)"
+              exit 1
+            fi
+          else
+            echo "nothing new to publish"
+          fi
+          exit 0
