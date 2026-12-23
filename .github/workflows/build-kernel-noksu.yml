@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: kthuy9102/KernelSU_a7y18lte_treeui_4.4.185
-          ref: treeui_treble # HEAD at authoring: d48abada2e24bfd76f6d4addb7eb99601533ed9f
+          ref: d48abada2e24bfd76f6d4addb7eb99601533ed9f # treeui_treble used by run 4
           path: kernel
           fetch-depth: 1 # kernel repo git history is not used by the build
 
@@ -44,9 +44,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: kthuy9102/KernelSU-Next
-          # Must be "legacy" - the repo's default branch is "dev".
-          # HEAD at authoring: 1a4a0ec0c585c4e14e6989f867b143d7
-          ref: legacy
+          ref: 5ad651fd8936a16e159d81d360b67d356e8917f3 # legacy used by run 4
           path: KernelSU-Next
           # Full history required: KernelSU-Next/kernel/Kbuild derives
           # KSU_VERSION via `git rev-list --count HEAD`; on a shallow clone
@@ -136,56 +134,12 @@ jobs:
           cd "$GITHUB_WORKSPACE/kernel"
           make exynos7885-a7y18lte_defconfig
 
-      # ------------------------------------------------------------------
-      # 6) DIAGNOSTIC: Disable CONFIG_KSU + CONFIG_KSU_MANUAL_HOOK so the
-      #    resulting Image has NO KernelSU code. This isolates whether KSU
-      #    is the cause of the boot-logo hang seen with the KSU repack.
-      #    Source, toolchain, defconfig, and every other config are unchanged.
-      # ------------------------------------------------------------------
-      - name: Disable CONFIG_KSU (diagnostic - isolate KSU as boot-logo variable)
+      - name: Disable CONFIG_KSU
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE/kernel"
-          scripts/config --disable CONFIG_KSU
-          scripts/config --disable CONFIG_KSU_MANUAL_HOOK
-          echo "=== KSU config after disable ==="
-          grep -E '^CONFIG_(KSU|KSU_MANUAL_HOOK)=' .config || echo "(not set = disabled)"
-          grep -E '^CONFIG_WIREGUARD=' .config
-
-      # ------------------------------------------------------------------
-      # 7) Fail-fast sanity: CONFIG_KSU=n, CONFIG_KSU_MANUAL_HOOK=n,
-      #    CONFIG_WIREGUARD=y must be in .config.
-      # ------------------------------------------------------------------
-      - name: Verify .config (KSU disabled)
-        run: |
-          set -euo pipefail
-          echo "=== Verifying .config ==="
-          cd "$GITHUB_WORKSPACE/kernel"
-          rc=0
-          # scripts/config --disable on a tristate produces "# CONFIG_KSU is not set",
-          # on a bool produces "CONFIG_KSU=n". Accept both as "disabled".
-          if grep -qE '^(CONFIG_KSU=n|# CONFIG_KSU is not set)$' .config; then
-            echo "OK: CONFIG_KSU disabled"
-          else
-            echo "::error::CONFIG_KSU not disabled in .config (expected CONFIG_KSU=n or '# CONFIG_KSU is not set')"
-            rc=1
-          fi
-          if grep -qE '^(CONFIG_KSU_MANUAL_HOOK=n|# CONFIG_KSU_MANUAL_HOOK is not set)$' .config; then
-            echo "OK: CONFIG_KSU_MANUAL_HOOK disabled"
-          else
-            echo "::error::CONFIG_KSU_MANUAL_HOOK not disabled in .config"
-            rc=1
-          fi
-          if grep -q "^CONFIG_WIREGUARD=y$" .config; then
-            echo "OK: CONFIG_WIREGUARD=y"
-          else
-            echo "::error::CONFIG_WIREGUARD=y missing from .config"
-            rc=1
-          fi
-          if [ "$rc" -ne 0 ]; then
-            exit 1
-          fi
-          grep -E '^(CONFIG_KSU|CONFIG_KSU_MANUAL_HOOK|CONFIG_WIREGUARD)' .config
+          scripts/config --disable KSU
+          make olddefconfig
 
       # ------------------------------------------------------------------
       # 8) Build the uncompressed arm64 Image.
@@ -200,6 +154,24 @@ jobs:
           make -j"$(nproc)" Image 2>&1 | tee build-noksu.log
           echo "=== Build outputs ==="
           ls -la arch/arm64/boot/Image .config build-noksu.log
+
+      - name: Verify final config and linked kernel symbols
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/kernel"
+          test "$(scripts/config --state KSU)" = n
+          case "$(scripts/config --state KSU_MANUAL_HOOK)" in
+            n|undef) ;;
+            *) echo "::error::KSU manual hooks are enabled"; exit 1 ;;
+          esac
+          grep -x 'CONFIG_WIREGUARD=y' .config
+          awk '
+            $3 == "start_kernel" { found_start = 1 }
+            tolower($3) ~ /(^|_)(ksu|kernelsu)(_|$)/ { print; found_ksu = 1 }
+            END { exit (!found_start || found_ksu) }
+          ' System.map
+          echo "CONFIG_KSU disabled and no KSU symbols in System.map"
+          sha256sum .config System.map arch/arm64/boot/Image
 
       # ------------------------------------------------------------------
       # 9) Artifacts.
@@ -235,6 +207,13 @@ jobs:
           name: Image-noksu
           path: kernel/arch/arm64/boot/Image
 
+      - name: Upload kernel symbol map (no KSU)
+        uses: actions/upload-artifact@v4
+        with:
+          name: System-map-noksu
+          path: kernel/System.map
+          if-no-files-found: error
+
       - name: Upload .config (no KSU)
         if: always()
         uses: actions/upload-artifact@v4
@@ -256,6 +235,8 @@ jobs:
       # ------------------------------------------------------------------
       - name: Publish logs to ci-artifacts branch
         if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           W=/tmp/ci-artifacts-noksu
@@ -266,6 +247,7 @@ jobs:
           if [ -f arch/arm64/boot/Image ]; then
             cp arch/arm64/boot/Image "$W/logs/Image-noksu-run${GITHUB_RUN_ID}"
           fi
+          cp System.map "$W/logs/System-map-noksu-run${GITHUB_RUN_ID}" 2>/dev/null || true
           cd "$W" || exit 1
           git init -q -b ci-artifacts || { echo "::error::git init failed"; exit 1; }
           git config user.name "ci-artifacts-bot"
