@@ -1,0 +1,169 @@
+name: Harvest run-4 artifacts + verify (anonymous data channel)
+
+# Why this exists: artifact zips from run 51213807542 (the run whose
+# "Build Image" step SUCCEEDED after the sepolicy.c fix 5ad651fd) can
+# only be downloaded with repo auth (401/403 anonymously). This workflow
+# re-downloads them with the job's own GITHUB_TOKEN (same-repo artifact
+# read), then reports size/sha256/banner/KernelSU/WireGuard markers as
+# check-run annotations - which ARE readable anonymously - and ALSO tries
+# to publish the files to the ci-artifacts branch. The publish succeeds
+# only if the repo's Settings > Actions > General > Workflow permissions
+# is "Read and write"; if so the files are then anonymously fetchable via
+# raw.githubusercontent.com (that is the byte-delivery channel for M06/M07).
+#
+# Trigger: pushes to branch ci-harvest ONLY. Deliberately NOT ci/** so
+# that pushing here does not re-trigger the full build-kernel workflow
+# (the build-kernel trigger filter is "ci/**", which requires a slash
+# after "ci-", so "ci-harvest" does not match it).
+
+on:
+  push:
+    branches:
+      - "ci-harvest"
+  workflow_dispatch:
+
+permissions:
+  contents: read # git fetch of ci-artifacts (publish step pushes with the same token)
+  actions: read # download-artifact from a previous run
+
+jobs:
+  harvest-verify:
+    name: Harvest + verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # ----------------------------------------------------------------
+      # 1) Re-download the three artifacts of run 51213807542.
+      #    continue-on-error so a download failure does not hide the
+      #    others; the verify step reports exactly what is present.
+      # ----------------------------------------------------------------
+      - name: Download Image artifact (run 51213807542)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Image
+          run-id: 51213807542
+          path: harvested
+
+      - name: Download kernel-config artifact (run 51213807542)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: kernel-config
+          run-id: 51213807542
+          path: harvested-config
+
+      - name: Download build-log artifact (run 51213807542)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: build-log
+          run-id: 51213807542
+          path: harvested-log
+
+      # ----------------------------------------------------------------
+      # 2) Verify + report. Every datum leaves as an annotation because
+      #    annotations are the only anonymously readable channel.
+      #    Reference (official a7y18lte.img kernel payload, extracted to
+      #    backups/m05_official_kernel_payload.bin):
+      #      size   = 21552736
+      #      sha256 = bcb24f9fc192704d12297d38d4ec70418f6bab6351ab6608aeb6c291d62f8015
+      #      banner = Linux version 4.4.185-TreeUI+0.9.5-A750 (vdavid003@DavidArch)
+      #               (gcc version 4.9.4 (Linaro GCC 4.9-2017.01) ) #25 SMP PREEMPT ...
+      #      kernelsu strings = 0   (official predates KernelSU)
+      #      WireGuard marker  = "WireGuard 1.0.20210219 loaded"
+      # ----------------------------------------------------------------
+      - name: Report sizes/hashes/markers as annotations
+        run: |
+          set -uo pipefail
+          W="$GITHUB_WORKSPACE"
+          echo "harvested tree:"
+          find "$W/harvested" "$W/harvested-config" "$W/harvested-log" -type f 2>/dev/null | sed "s|$W/||" | while IFS= read -r l; do echo "::notice::present: $l"; done
+          F="$W/harvested/Image"
+          if [ -f "$F" ]; then
+            SZ=$(stat -c%s "$F")
+            SH=$(sha256sum "$F" | cut -d' ' -f1)
+            echo "::notice file=Image::size=$SZ sha256=$SH"
+            echo "::notice file=Image::head16=$(head -c16 "$F" | od -An -tx1 | tr -d ' \n')"
+            strings -n 16 "$F" | grep -m1 "Linux version" | cut -c1-280 | while IFS= read -r l; do echo "::notice file=Image::banner: $l"; done
+            echo "::notice file=Image::kernelsu_strings=$(strings "$F" | grep -ci kernelsu || true)"
+            echo "::notice file=Image::wg_version_hits=$(strings "$F" | grep -c '1\.0\.20210219' || true)"
+            strings "$F" | grep -m1 'WireGuard 1\.0\.' | cut -c1-200 | while IFS= read -r l; do echo "::notice file=Image::wg_line: $l"; done
+          else
+            echo "::error file=Image::Image not present in harvested/ - artifact download failed (token permissions?)"
+          fi
+          C="$W/harvested-config/config-ci-snapshot"
+          if [ -f "$C" ]; then
+            echo "::notice file=config-ci-snapshot::size=$(stat -c%s "$C") sha256=$(sha256sum "$C" | cut -d' ' -f1)"
+            grep -E '^CONFIG_(KSU|KSU_MANUAL_HOOK|WIREGUARD)=' "$C" | while IFS= read -r l; do echo "::notice file=config-ci-snapshot::$l"; done
+          else
+            echo "::warning file=config-ci-snapshot::config not present in harvested-config/"
+          fi
+          L="$W/harvested-log/build.log"
+          if [ -f "$L" ]; then
+            echo "::notice file=build.log::size=$(stat -c%s "$L") sha256=$(sha256sum "$L" | cut -d' ' -f1)"
+            tail -8 "$L" | cut -c1-280 | while IFS= read -r l; do echo "::notice file=build.log::tail: $l"; done
+          else
+            echo "::warning file=build.log::build.log not present in harvested-log/"
+          fi
+
+      # ----------------------------------------------------------------
+      # 3) Publish the harvested files to the ci-artifacts branch (orphan
+      #    history, keeps the 5 newest of each pattern). Only succeeds
+      #    with "Read and write" Workflow permissions; the ::error on push
+      #    failure is the diagnostic. Same pattern as build-kernel.yml's
+      #    publish step (reviewed SOUND).
+      # ----------------------------------------------------------------
+      - name: Publish harvested files to ci-artifacts branch
+        if: always()
+        run: |
+          set -uo pipefail
+          W=/tmp/ci-artifacts
+          rm -rf "$W"; mkdir -p "$W/logs"
+          n=0
+          if [ -f "$GITHUB_WORKSPACE/harvested/Image" ]; then
+            cp "$GITHUB_WORKSPACE/harvested/Image" "$W/logs/Image-run51213807542"; n=$((n+1))
+          fi
+          if [ -f "$GITHUB_WORKSPACE/harvested-config/config-ci-snapshot" ]; then
+            cp "$GITHUB_WORKSPACE/harvested-config/config-ci-snapshot" "$W/logs/config-run51213807542"; n=$((n+1))
+          fi
+          if [ -f "$GITHUB_WORKSPACE/harvested-log/build.log" ]; then
+            cp "$GITHUB_WORKSPACE/harvested-log/build.log" "$W/logs/build-run51213807542.log"; n=$((n+1))
+          fi
+          if [ "$n" -eq 0 ]; then
+            echo "::warning::nothing harvested to publish"
+            exit 0
+          fi
+          cd "$W" || exit 1
+          git init -q -b ci-artifacts || { echo "::error::git init failed"; exit 1; }
+          git config user.name "ci-artifacts-bot"
+          git config user.email "ci-artifacts-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q origin ci-artifacts 2>/dev/null || true
+          if git rev-parse --verify -q FETCH_HEAD >/dev/null 2>&1; then
+            git checkout -q -B ci-artifacts FETCH_HEAD || { echo "::error::checkout FETCH_HEAD failed"; exit 1; }
+          fi
+          for pat in "build-run*" "config-run*" "Image-run*"; do
+            found=$(ls -1t "logs/$pat" 2>/dev/null || true)
+            if [ -n "$found" ]; then
+              echo "$found" | tail -n +6 | xargs -r rm -f || true
+            fi
+          done
+          git add -A logs || { echo "::error::git add logs failed"; exit 1; }
+          if git commit -q -m "harvest run 51213807542 (build succeeded; artifacts re-downloaded for anonymous access)"; then
+            if git push origin ci-artifacts 2>&1 | sed 's/^/push: /'; then
+              echo "Published. Raw URLs:"
+              echo "  https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/ci-artifacts/logs/Image-run51213807542"
+              echo "  https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/ci-artifacts/logs/config-run51213807542"
+              echo "  https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/ci-artifacts/logs/build-run51213807542.log"
+            else
+              echo "::error::git push to ci-artifacts failed - repo Settings > Actions > General > Workflow permissions must be 'Read and write' (YAML permissions alone cannot exceed the repo setting)"
+            fi
+          else
+            echo "nothing new to publish"
+          fi
+          exit 0
