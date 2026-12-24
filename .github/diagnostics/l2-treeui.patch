@@ -15,14 +15,14 @@
 +config KSU_DIAG_MANUAL_LEVEL
 +	int "KernelSU diagnostic manual hook level"
 +	depends on KSU_DIAG_INIT_ONLY
-+	range 0 3
++	range 0 4
 +	default 0
 +	help
-+	  0: inactive. 1: read. 2: read, exec and fstat. 3: read and exec.
++	  0: inactive. 1: read. 2: read, exec and fstat. 3: read and exec. 4: read, exec, fstat and input.
 +
 +config KSU_DIAG_SKIP_SECOND_STAGE_SELINUX
 +	bool "Skip KSU SELinux initialization for Android second_stage"
-+	depends on KSU_DIAG_MANUAL_LEVEL = 3
++	depends on KSU_DIAG_MANUAL_LEVEL >= 3
 +	default n
 +	help
 +	  Keep the Android 10+ task_work callback but skip its SELinux and
@@ -167,7 +167,7 @@
  		error = cp_new_stat(&stat, statbuf);
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2 || CONFIG_KSU_DIAG_MANUAL_LEVEL == 4)
          if (!error)
                  ksu_handle_newfstat_ret(&fd, &statbuf);
  #endif
@@ -176,7 +176,7 @@
  		error = cp_new_stat64(&stat, statbuf);
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2 || CONFIG_KSU_DIAG_MANUAL_LEVEL == 4)
      if (!error)
              ksu_handle_fstat64_ret(&fd, &statbuf);
  #endif
@@ -187,7 +187,7 @@
  		error = cp_compat_stat(&stat, statbuf);
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 2 || CONFIG_KSU_DIAG_MANUAL_LEVEL == 4)
      if (!error)
              ksu_handle_compat_newfstat_ret(&fd, &statbuf);
  #endif
@@ -198,7 +198,7 @@
  		spin_unlock_irqrestore(&dev->event_lock, flags);
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || CONFIG_KSU_DIAG_MANUAL_LEVEL == 4)
              ksu_handle_input_handle_event(&type, &code, &value);
  #endif
  
