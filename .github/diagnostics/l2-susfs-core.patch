@@ -2946,7 +2946,7 @@
 +#endif
 --- /dev/null
 +++ b/include/linux/susfs_def.h
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,228 @@
 +#ifndef KSU_SUSFS_DEF_H
 +#define KSU_SUSFS_DEF_H
 +
@@ -2955,6 +2955,7 @@
 +#include <linux/bitmap.h>
 +#include <linux/string.h>
 +#include <linux/version.h> // We need check kernel version.
++#include <linux/sched.h> // current_uid() dereferences current->cred; struct task_struct must be complete on 4.4.185.
 +#include <linux/cred.h> // current_uid() is used unconditionally below (4.4.185 needs it too).
 +
 +#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 7, 0)
