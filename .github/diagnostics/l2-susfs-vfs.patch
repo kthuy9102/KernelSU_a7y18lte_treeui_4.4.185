@@ -1,7 +1,12 @@
 --- a/fs/Kconfig
 +++ b/fs/Kconfig
-@@ -3,2 +3,27 @@
+@@ -3,2 +3,32 @@
  #
++
++config KSU_A7_META_PROVISION
++	bool "Provision the verified A7 metamodule once"
++	depends on KSU=y && PROC_FS
++	default n
 +
 +config KSU_SUSFS_SUS_PATH
 +	bool "SUSFS SUS_PATH"
