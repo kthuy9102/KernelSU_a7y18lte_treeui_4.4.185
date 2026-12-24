@@ -1382,7 +1382,7 @@
 +
 +/* spoof_uname */
 +#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
-+static struct st_susfs_uname my_uname = {0};
++static struct st_susfs_uname my_uname;
 +DEFINE_STATIC_KEY_FALSE(susfs_is_uname_spoof_buffer_set);
 +static DEFINE_SEQLOCK(susfs_uname_seqlock);
 +
