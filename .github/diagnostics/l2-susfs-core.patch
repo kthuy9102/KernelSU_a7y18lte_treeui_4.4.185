@@ -27,7 +27,7 @@
  obj-y +=	buffer.o block_dev.o direct-io.o mpage.o
 --- /dev/null
 +++ b/fs/susfs.c
-@@ -0,0 +1,2642 @@
+@@ -0,0 +1,2644 @@
 +#include <linux/version.h>
 +#include <linux/cred.h>
 +#include <linux/fs.h>
@@ -107,8 +107,10 @@
 +#define SUSFS_LOGI_RL(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_info_ratelimited("susfs:[%u][%d][%s] " fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
 +#define SUSFS_LOGE_RL(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_err_ratelimited("susfs:[%u][%d][%s]" fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
 +#else
-+#define SUSFS_LOGI(fmt, ...) 
-+#define SUSFS_LOGE(fmt, ...) 
++#define SUSFS_LOGI(fmt, ...) do { } while (0)
++#define SUSFS_LOGE(fmt, ...) do { } while (0)
++#define SUSFS_LOGI_RL(fmt, ...) do { } while (0)
++#define SUSFS_LOGE_RL(fmt, ...) do { } while (0)
 +#endif
 +
 +/* selinux hide */
@@ -247,7 +249,7 @@
 + * susfs_restore_creds() afterwards.
 + * Returns the original credentials on success, NULL on failure.
 + */
-+static struct cred *susfs_switch_to_ksu_domain(void) {
++static __maybe_unused struct cred *susfs_switch_to_ksu_domain(void) {
 +	struct cred *orig_cred = NULL;
 +	struct cred *cred = NULL;
 +
@@ -281,7 +283,7 @@
 + * Restores the original credentials that were saved by
 + * susfs_switch_to_ksu_domain().
 + */
-+static void susfs_restore_creds(struct cred *orig_cred) {
++static __maybe_unused void susfs_restore_creds(struct cred *orig_cred) {
 +	if (!orig_cred)
 +		return;
 +
@@ -2326,7 +2328,7 @@
 +}
 +
 +/* get susfs enabled features */
-+static int copy_config_to_buf(const char *config_string, char *buf_ptr, size_t *copied_size, size_t bufsize) {
++static __maybe_unused int copy_config_to_buf(const char *config_string, char *buf_ptr, size_t *copied_size, size_t bufsize) {
 +	size_t tmp_size = strlen(config_string);
 +
 +	*copied_size += tmp_size;
@@ -2341,7 +2343,7 @@
 +void susfs_get_enabled_features(void __user **user_info) {
 +	struct st_susfs_enabled_features *info = (struct st_susfs_enabled_features *)kzalloc(sizeof(struct st_susfs_enabled_features), GFP_KERNEL);
 +	char *buf_ptr = NULL;
-+	size_t copied_size = 0;
++	size_t copied_size __maybe_unused = 0;
 +	int err = 0;
 +
 +	if (!info) {
@@ -2423,7 +2425,7 @@
 +
 +/* show_variant */
 +void susfs_show_variant(void __user **user_info) {
-+	struct st_susfs_variant info = {0};
++	struct st_susfs_variant info = { .err = 0 };
 +
 +	if (copy_from_user(&info, (struct st_susfs_variant __user*)*user_info, sizeof(info))) {
 +		info.err = -EFAULT;
@@ -2441,7 +2443,7 @@
 +
 +/* show version */
 +void susfs_show_version(void __user **user_info) {
-+	struct st_susfs_version info = {0};
++	struct st_susfs_version info = { .err = 0 };
 +
 +	if (copy_from_user(&info, (struct st_susfs_version __user*)*user_info, sizeof(info))) {
 +		info.err = -EFAULT;
