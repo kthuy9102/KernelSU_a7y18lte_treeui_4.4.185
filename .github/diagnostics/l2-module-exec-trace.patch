@@ -1,0 +1,18 @@
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -2392,8 +2392,14 @@
+ 
+ 		/* Fail on NNP or nosuid if not an allowed transition. */
+ 		rc = check_nnp_nosuid(bprm, old_tsec, new_tsec);
+-		if (rc)
++		if (rc) {
++			if (!strcmp(bprm->filename, "/data/adb/ksud"))
++				pr_info("ksud-exec-diag: pid=%d old_sid=%u exec_sid=%u nosuid=%d nnp=%d ret=%d\n",
++					current->pid, old_tsec->sid, new_tsec->sid,
++					!!(bprm->file->f_path.mnt->mnt_flags & MNT_NOSUID),
++					!!(bprm->unsafe & LSM_UNSAFE_NO_NEW_PRIVS), rc);
+ 			return rc;
++		}
+ 	} else {
+ 		/* Check for a default transition on this program. */
+ 		rc = security_transition_sid(old_tsec->sid, isec->sid,
