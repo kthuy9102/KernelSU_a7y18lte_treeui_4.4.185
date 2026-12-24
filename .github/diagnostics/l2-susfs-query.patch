@@ -10,7 +10,7 @@
  #include <linux/utsname.h> // utsname() and uts_sem
  
  #include "uapi/supercall.h"
-@@ -129,6 +132,27 @@
+@@ -129,6 +132,32 @@
  #ifdef CONFIG_KSU_DEBUG
  	pr_info("sys_reboot: intercepted call! magic: 0x%x id: %d\n", magic1,
  		magic2);
@@ -22,6 +22,11 @@
 +			return -EPERM;
 +
 +		switch (cmd) {
++#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
++		case CMD_SUSFS_SET_UNAME:
++			susfs_set_uname(arg);
++			return 0;
++#endif
 +		case CMD_SUSFS_SHOW_VERSION:
 +			susfs_show_version(arg);
 +			return 0;

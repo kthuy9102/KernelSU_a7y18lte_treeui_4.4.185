@@ -1,0 +1,26 @@
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -7,6 +7,7 @@
+ #include <linux/export.h>
+ #include <linux/mm.h>
+ #include <linux/utsname.h>
++#include <linux/jump_label.h>
+ #include <linux/mman.h>
+ #include <linux/reboot.h>
+ #include <linux/prctl.h>
+@@ -1273,6 +1274,15 @@
+ 	down_read(&uts_sem);
+ 	memcpy(&tmp, utsname(), sizeof(tmp));
+ 	up_read(&uts_sem);
++#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
++	{
++		extern struct static_key_false susfs_is_uname_spoof_buffer_set;
++		extern void susfs_spoof_uname(struct new_utsname *tmp);
++
++		if (static_branch_unlikely(&susfs_is_uname_spoof_buffer_set))
++			susfs_spoof_uname(&tmp);
++	}
++#endif
+ 	if (copy_to_user(name, &tmp, sizeof(tmp)))
+ 		return -EFAULT;
+ 

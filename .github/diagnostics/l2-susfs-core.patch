@@ -1,9 +1,14 @@
 --- a/fs/Kconfig
 +++ b/fs/Kconfig
-@@ -1,3 +1,8 @@
+@@ -1,3 +1,13 @@
 +config KSU_SUSFS
 +	bool "Build SUSFS core for legacy compatibility testing"
 +	depends on KSU=y
++	default n
++
++config KSU_SUSFS_SPOOF_UNAME
++	bool "SUSFS uname override"
++	depends on KSU_SUSFS
 +	default n
 +
  #
@@ -27,7 +32,7 @@
  obj-y +=	buffer.o block_dev.o direct-io.o mpage.o
 --- /dev/null
 +++ b/fs/susfs.c
-@@ -0,0 +1,2644 @@
+@@ -0,0 +1,2647 @@
 +#include <linux/version.h>
 +#include <linux/cred.h>
 +#include <linux/fs.h>
@@ -1382,14 +1387,16 @@
 +static DEFINE_SEQLOCK(susfs_uname_seqlock);
 +
 +void susfs_set_uname(void __user **user_info) {
-+	struct st_susfs_uname info = {0};
++	struct st_susfs_uname info = { .err = 0 };
 +
 +	if (copy_from_user(&info, (struct st_susfs_uname __user*)*user_info, sizeof(info))) {
 +		info.err = -EFAULT;
 +		goto out_copy_to_user;
 +	}
 +
-+	if (*info.release == '\0' || *info.version == '\0') {
++	if (!info.release[0] || !info.version[0] ||
++        !memchr(info.release, 0, sizeof(info.release)) ||
++        !memchr(info.version, 0, sizeof(info.version))) {
 +		info.err = -EFAULT;
 +		goto out_copy_to_user;
 +	}
@@ -1407,7 +1414,7 @@
 +	}
 +	write_sequnlock(&susfs_uname_seqlock);
 +
-+	if (!static_key_enabled(&susfs_is_uname_spoof_buffer_set))
++	if (!static_key_enabled(&susfs_is_uname_spoof_buffer_set.key))
 +		static_branch_enable(&susfs_is_uname_spoof_buffer_set);
 +
 +	SUSFS_LOGI("set spoofed release: '%s', version: '%s'\n",
@@ -2359,6 +2366,7 @@
 +		goto out_copy_to_user;
 +	}
 +
++	memset(info->enabled_features, 0, sizeof(info->enabled_features));
 +	buf_ptr = info->enabled_features;
 +
 +#ifdef CONFIG_KSU_SUSFS_SUS_PATH
