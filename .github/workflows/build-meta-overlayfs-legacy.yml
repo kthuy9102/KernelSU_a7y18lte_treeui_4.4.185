@@ -1,0 +1,45 @@
+name: Build meta-overlayfs for legacy A7
+
+on:
+  push:
+    branches: [ci/meta-overlayfs-legacy]
+    paths:
+      - '.github/workflows/build-meta-overlayfs-legacy.yml'
+      - '.github/diagnostics/meta-overlayfs-legacy-rbind.patch'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: KernelSU-Modules-Repo/meta-overlayfs
+          ref: 7143eb79cc14d68f070081beed60ecf8344da3a8
+          path: meta-overlayfs
+      - name: Build Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch="$GITHUB_WORKSPACE/.github/diagnostics/meta-overlayfs-legacy-rbind.patch"
+          git -C meta-overlayfs apply --check "$patch"
+          git -C meta-overlayfs apply "$patch"
+          cd meta-overlayfs
+          rustup target add aarch64-linux-android
+          ndk="${ANDROID_NDK_LATEST_HOME:?Android NDK not found}"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          cargo build --locked --release --target aarch64-linux-android
+          bin=target/aarch64-linux-android/release/meta-overlayfs
+          readelf -h "$bin" | grep -F AArch64
+          mkdir "$RUNNER_TEMP/meta-overlayfs"
+          cp "$bin" "$RUNNER_TEMP/meta-overlayfs/meta-overlayfs-aarch64"
+          cd "$RUNNER_TEMP/meta-overlayfs"
+          sha256sum meta-overlayfs-aarch64 > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meta-overlayfs-legacy-arm64
+          path: ${{ runner.temp }}/meta-overlayfs/
+          if-no-files-found: error
