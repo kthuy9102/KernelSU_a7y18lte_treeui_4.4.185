@@ -1,0 +1,40 @@
+--- a/kernel/supercall/supercall.c
++++ b/kernel/supercall/supercall.c
+@@ -10,6 +10,9 @@
+ #include <linux/task_work.h>
+ #include <linux/uaccess.h>
+ #include <linux/version.h>
++#ifdef CONFIG_KSU_SUSFS
++#include <linux/susfs.h>
++#endif
+ #include <linux/utsname.h> // utsname() and uts_sem
+ 
+ #include "uapi/supercall.h"
+@@ -129,6 +132,27 @@
+ #ifdef CONFIG_KSU_DEBUG
+ 	pr_info("sys_reboot: intercepted call! magic: 0x%x id: %d\n", magic1,
+ 		magic2);
++#endif
++
++#ifdef CONFIG_KSU_SUSFS
++	if (magic2 == SUSFS_MAGIC) {
++		if (current_uid().val != 0)
++			return -EPERM;
++
++		switch (cmd) {
++		case CMD_SUSFS_SHOW_VERSION:
++			susfs_show_version(arg);
++			return 0;
++		case CMD_SUSFS_SHOW_VARIANT:
++			susfs_show_variant(arg);
++			return 0;
++		case CMD_SUSFS_SHOW_ENABLED_FEATURES:
++			susfs_get_enabled_features(arg);
++			return 0;
++		default:
++			return -EOPNOTSUPP;
++		}
++	}
+ #endif
+ 
+ 	// Check if this is a request to install KSU fd
