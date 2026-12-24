@@ -303,7 +303,7 @@
 +const struct qstr susfs_fake_qstr_name = QSTR_INIT("..5.u.S", 7); // used to re-test the dcache lookup, make sure you don't have file named like this!!
 +
 +void susfs_add_sus_path(void __user **user_info) {
-+	struct st_susfs_sus_path info = {0};
++	struct st_susfs_sus_path info = { .err = 0 };
 +	struct path path;
 +	struct inode *inode = NULL;
 +	struct fuse_inode *fi = NULL;
@@ -356,7 +356,7 @@
 +
 +void susfs_add_sus_path_loop(void __user **user_info) {
 +	struct st_susfs_sus_path_list *new_list = NULL;
-+	struct st_susfs_sus_path info = {0};
++	struct st_susfs_sus_path info = { .err = 0 };
 +
 +	if (copy_from_user(&info, (struct st_susfs_sus_path __user*)*user_info, sizeof(info))) {
 +		info.err = -EFAULT;
@@ -1548,7 +1548,7 @@
 +DEFINE_SRCU(susfs_srcu_open_redirect);
 +
 +void susfs_add_open_redirect(void __user **user_info) {
-+	struct st_susfs_open_redirect info = {0};
++	struct st_susfs_open_redirect info = { .err = 0 };
 +	struct st_susfs_open_redirect_hlist *new_entry_target, *new_entry_redirected, *tmp_entry_target, *tmp_entry_redirected;
 +	struct hlist_node *tmp_hlist_node;
 +	struct path target_path, redirected_path;
@@ -1832,7 +1832,7 @@
 +/* sus_map */
 +#ifdef CONFIG_KSU_SUSFS_SUS_MAP
 +void susfs_add_sus_map(void __user **user_info) {
-+	struct st_susfs_sus_map info = {0};
++	struct st_susfs_sus_map info = { .err = 0 };
 +	struct path path;
 +	struct inode *inode = NULL;
 +
