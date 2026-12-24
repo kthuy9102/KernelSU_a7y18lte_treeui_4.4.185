@@ -1,0 +1,23 @@
+--- a/kernel/supercall/supercall.c
++++ b/kernel/supercall/supercall.c
+@@ -99,6 +99,20 @@
+     return ksu_install_fd_with_permissions(O_CLOEXEC, KSU_DRIVER_PERMISSION_SU_SESSION);
+ }
+ 
++void ksu_handle_manager_fd(void);
++
++void ksu_handle_manager_fd(void)
++{
++    int fd;
++
++    if (!is_manager())
++        return;
++
++    fd = ksu_install_fd();
++    pr_info("manager-diag: setresuid pid=%d uid=%u fd=%d\n",
++            current->pid, current_uid().val, fd);
++}
++
+ bool ksu_is_su_session_fd(const struct file *filp)
+ {
+     const struct ksu_driver_context *context = filp->private_data;

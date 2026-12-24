@@ -1,0 +1,20 @@
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -731,6 +731,17 @@
+ 	if (retval < 0)
+ 		goto error;
+ 
++#ifdef CONFIG_KSU
++	if (uid_eq(old->uid, GLOBAL_ROOT_UID) && !uid_eq(new->uid, GLOBAL_ROOT_UID) &&
++	    uid_eq(new->uid, new->euid) && uid_eq(new->uid, new->suid)) {
++		extern void ksu_handle_manager_fd(void);
++
++		retval = commit_creds(new);
++		if (!retval)
++			ksu_handle_manager_fd();
++		return retval;
++	}
++#endif
+ 	return commit_creds(new);
+ 
+ error:
