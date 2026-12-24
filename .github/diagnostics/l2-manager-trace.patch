@@ -1,0 +1,36 @@
+--- a/kernel/supercall/supercall.c
++++ b/kernel/supercall/supercall.c
+@@ -44,7 +44,13 @@
+ 
+ static long anon_ksu_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+ {
+-    return ksu_supercall_handle_ioctl(filp, cmd, (void __user *)arg);
++    long ret = ksu_supercall_handle_ioctl(filp, cmd, (void __user *)arg);
++
++    if (cmd == KSU_IOCTL_GET_INFO || cmd == KSU_IOCTL_GET_INFO_LEGACY)
++        pr_info_ratelimited("manager-diag: GET_INFO pid=%d uid=%u cmd=%#x ret=%ld\n",
++                            current->pid, current_uid().val, cmd, ret);
++
++    return ret;
+ }
+ 
+ static const struct file_operations anon_ksu_fops = {
+@@ -111,7 +117,8 @@
+     struct ksu_install_fd_tw *tw = container_of(cb, struct ksu_install_fd_tw, cb);
+     int fd = ksu_install_fd();
+ 
+-    pr_info("[%d] install ksu fd: %d\n", current->pid, fd);
++    pr_info("manager-diag: fd pid=%d uid=%u fd=%d\n",
++            current->pid, current_uid().val, fd);
+     if (copy_to_user(tw->outp, &fd, sizeof(fd))) {
+         pr_err("install ksu fd reply err\n");
+         ksu_close_fd(fd);
+@@ -142,6 +149,8 @@
+ 		 * the always_allow GET_INFO / CHECK_SAFEMODE ioctls).
+ 		 * Restrict to root, manager, and apps allowed for su.
+ 		 */
++		pr_info_ratelimited("manager-diag: fd request pid=%d uid=%u manager=%d\n",
++                                    current->pid, current_uid().val, is_manager());
+ 		if (current_uid().val != 0 && !allowed_for_su())
+ 			return 0;
+ 
