@@ -186,7 +186,7 @@ jobs:
           case "$GITHUB_REF_NAME" in
             ci/ksu-read-only) level=1 ;;
             ci/ksu-l2-group) level=2 ;;
-            ci/ksu-read-exec|ci/ksu-exec-no-sepolicy|ci/ksu-native-proc-attr|ci/ksu-native-selinux-transaction|ci/ksu-second-stage-policy-only|ci/ksu-avc-seqno-sync|ci/ksu-second-stage-cache-sid|ci/ksu-second-stage-setup-cred|ci/ksu-index-policy-types|ci/ksu-reboot-hook) level=3 ;;
+            ci/ksu-read-exec|ci/ksu-exec-no-sepolicy|ci/ksu-native-proc-attr|ci/ksu-native-selinux-transaction|ci/ksu-second-stage-policy-only|ci/ksu-avc-seqno-sync|ci/ksu-second-stage-cache-sid|ci/ksu-second-stage-setup-cred|ci/ksu-index-policy-types|ci/ksu-reboot-hook|ci/ksu-manager-trace) level=3 ;;
             *) exit 1 ;;
           esac
           echo "KSU_DIAG_LEVEL=$level" >> "$GITHUB_ENV"
