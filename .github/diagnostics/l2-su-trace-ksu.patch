@@ -1,0 +1,35 @@
+--- a/kernel/feature/sucompat.c
++++ b/kernel/feature/sucompat.c
+@@ -245,18 +245,24 @@
+ 	if (unlikely(!filename_ptr))
+ 		return 0;
+ 
+-	if (!ksu_su_compat_enabled)
+-		return 0;
+-
+-	if (!ksu_is_allow_uid_for_current(current_uid().val))
+-		return 0;
+-
+ 	filename = *filename_ptr;
+ 	if (IS_ERR(filename))
+ 		return 0;
+ 
+-	if (likely(memcmp(filename->name, su, sizeof(su))))
+-		return 0;
++	if (likely(strcmp(filename->name, su)))
++		return 0;
++
++	if (!ksu_su_compat_enabled) {
++		pr_info_ratelimited("su-diag: pid=%d uid=%u disabled\n", current->pid, current_uid().val);
++		return 0;
++	}
++
++	if (!ksu_is_allow_uid_for_current(current_uid().val)) {
++		pr_info_ratelimited("su-diag: pid=%d uid=%u denied\n", current->pid, current_uid().val);
++		return 0;
++	}
++
++	pr_info_ratelimited("su-diag: pid=%d uid=%u redirecting\n", current->pid, current_uid().val);
+ 
+ 	pr_info("do_execveat_common su found\n");
+ 
