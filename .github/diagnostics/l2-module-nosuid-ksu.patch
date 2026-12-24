@@ -1,0 +1,12 @@
+--- a/kernel/selinux/rules.c
++++ b/kernel/selinux/rules.c
+@@ -150,6 +150,9 @@
+     ksu_allow(db, "init", "adb_data_file", "file", ALL);
+     ksu_allow(db, "init", "adb_data_file", "dir", ALL); // #1289
+     ksu_allow(db, "init", KERNEL_SU_DOMAIN, ALL, ALL);
++    if (ksu_allow(db, "init", KERNEL_SU_DOMAIN, "process2", "nosuid_transition") &&
++        !ebitmap_set_bit(&db->policycaps, POLICYDB_CAPABILITY_NNP_NOSUID_TRANSITION, 1))
++        pr_info("ksud-exec-diag: installed init nosuid transition rule\n");
+     // we need to umount modules in zygote
+     ksu_allow(db, "zygote", "adb_data_file", "dir", "search");
+ 

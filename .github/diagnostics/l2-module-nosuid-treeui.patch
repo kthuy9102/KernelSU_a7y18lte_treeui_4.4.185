@@ -1,0 +1,90 @@
+--- a/security/selinux/include/classmap.h
++++ b/security/selinux/include/classmap.h
+@@ -157,5 +157,6 @@
+ 	  { COMMON_SOCK_PERMS, "attach_queue", NULL } },
+ 	{ "binder", { "impersonate", "call", "set_context_mgr", "transfer",
+ 		      NULL } },
++	{ "process2", { "nnp_transition", "nosuid_transition", NULL } },
+ 	{ NULL }
+   };
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -75,6 +75,8 @@
+ 	POLICYDB_CAPABILITY_OPENPERM,
+ 	POLICYDB_CAPABILITY_REDHAT1,
+ 	POLICYDB_CAPABILITY_ALWAYSNETWORK,
++	POLICYDB_CAPABILITY_CGROUPSECLABEL,
++	POLICYDB_CAPABILITY_NNP_NOSUID_TRANSITION,
+ 	__POLICYDB_CAPABILITY_MAX
+ };
+ #define POLICYDB_CAPABILITY_MAX (__POLICYDB_CAPABILITY_MAX - 1)
+@@ -100,6 +102,7 @@
+ size_t security_policydb_len(void);
+ 
+ int security_policycap_supported(unsigned int req_cap);
++bool security_nosuid_transition_mapped(void);
+ 
+ #define SEL_VEC_MAX 32
+ struct av_decision {
+--- a/security/selinux/selinuxfs.c
++++ b/security/selinux/selinuxfs.c
+@@ -46,7 +46,9 @@
+ 	"network_peer_controls",
+ 	"open_perms",
+ 	"redhat1",
+-	"always_check_network"
++	"always_check_network",
++	"cgroup_seclabel",
++	"nnp_nosuid_transition"
+ };
+ 
+ unsigned int selinux_checkreqprot = CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE;
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -214,6 +214,21 @@
+ 	}
+ 
+ 	return SECCLASS_NULL;
++}
++
++bool security_nosuid_transition_mapped(void)
++{
++	bool mapped;
++
++	read_lock(&policy_rwlock);
++	mapped = SECCLASS_PROCESS2 < current_mapping_size &&
++		 current_mapping[SECCLASS_PROCESS2].value &&
++		 current_mapping[SECCLASS_PROCESS2].perms[1] &&
++		 ebitmap_get_bit(&policydb.policycaps,
++				 POLICYDB_CAPABILITY_NNP_NOSUID_TRANSITION);
++	read_unlock(&policy_rwlock);
++
++	return mapped;
+ }
+ 
+ static void map_decision(u16 tclass, struct av_decision *avd,
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -2343,6 +2343,22 @@
+ 	 * guaranteed to only be allowed a subset of the permissions
+ 	 * of the current SID.
+ 	 */
++	/*
++	 * Backport the upstream policy check for the ksud launcher.
++	 * Keep NNP and unknown permissions on the legacy path.
++	 */
++	if (!nnp && nosuid && old_tsec->exec_sid &&
++	    !strcmp(bprm->filename, "/data/adb/ksud") &&
++	    security_nosuid_transition_mapped()) {
++		struct av_decision avd;
++
++		rc = avc_has_perm_noaudit(old_tsec->sid, new_tsec->sid,
++					  SECCLASS_PROCESS2, PROCESS2__NOSUID_TRANSITION,
++					  AVC_STRICT, &avd);
++		if (!rc)
++			return 0;
++	}
++
+ 	rc = security_bounded_transition(old_tsec->sid, new_tsec->sid);
+ 	if (rc) {
+ 		/*
