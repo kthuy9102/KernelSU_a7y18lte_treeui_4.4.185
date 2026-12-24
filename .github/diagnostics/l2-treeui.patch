@@ -1,6 +1,6 @@
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
-@@ -238,4 +238,84 @@
+@@ -238,4 +238,92 @@
  
  source "drivers/kernelsu/Kconfig"
  
@@ -83,6 +83,14 @@
 +	help
 +	  Populate the new type and name slots in the Linux 4.4 policydb
 +	  replacement indexes before publishing them.
++
++config KSU_DIAG_ENABLE_REBOOT_HOOK
++	bool "Enable the KernelSU manual reboot entry point"
++	depends on KSU_DIAG_INDEX_NEW_POLICY_TYPES
++	default n
++	help
++	  Enable the existing reboot entry for KernelSU's userspace channel
++	  while keeping the other diagnostic hook selections unchanged.
 +
  endmenu
 --- a/fs/exec.c
@@ -201,7 +209,7 @@
  	int ret = 0;
  
 -#ifdef CONFIG_KSU
-+#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_DIAG_INIT_ONLY)
++#if defined(CONFIG_KSU) && (!defined(CONFIG_KSU_DIAG_INIT_ONLY) || defined(CONFIG_KSU_DIAG_ENABLE_REBOOT_HOOK))
          if (magic1 == KSU_INSTALL_MAGIC1)
                  return ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
  #endif
