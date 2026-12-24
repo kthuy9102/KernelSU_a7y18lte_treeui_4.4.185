@@ -31,11 +31,13 @@ jobs:
           rustup target add aarch64-linux-android
           ndk="${ANDROID_NDK_LATEST_HOME:?Android NDK not found}"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          cargo generate-lockfile
           cargo build --locked --release --target aarch64-linux-android
           bin=target/aarch64-linux-android/release/meta-overlayfs
           readelf -h "$bin" | grep -F AArch64
           mkdir "$RUNNER_TEMP/meta-overlayfs"
           cp "$bin" "$RUNNER_TEMP/meta-overlayfs/meta-overlayfs-aarch64"
+          cp Cargo.lock "$RUNNER_TEMP/meta-overlayfs/"
           cd "$RUNNER_TEMP/meta-overlayfs"
           sha256sum meta-overlayfs-aarch64 > SHA256SUMS
       - uses: actions/upload-artifact@v4
