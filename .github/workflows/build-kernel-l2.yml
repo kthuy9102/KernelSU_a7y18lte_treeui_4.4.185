@@ -19,6 +19,7 @@ on:
       - "ci/ksu-manager-trace"
       - "ci/ksu-manager-fd"
       - "ci/ksu-su-trace"
+      - "ci/ksu-su-access"
 
 permissions:
   contents: write # needed to publish build logs to the ci-artifacts branch
@@ -74,38 +75,42 @@ jobs:
           git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply --check "$patches/l1-ksu.patch"
           git -C "$GITHUB_WORKSPACE/kernel" apply "$patches/l2-treeui.patch"
           git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l1-ksu.patch"
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-exec-no-sepolicy || "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-exec-no-sepolicy || "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-skip-second-stage.patch"
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-skip-proc-attr.patch"
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-skip-selinux-transaction.patch"
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-second-stage-policy-only.patch"
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             git -C "$GITHUB_WORKSPACE/kernel" apply "$patches/l2-sync-avc-treeui.patch"
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-sync-avc-ksu.patch"
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-index-policy-types.patch"
           fi
 
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-manager-trace.patch"
           fi
 
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
             git -C "$GITHUB_WORKSPACE/kernel" apply "$patches/l2-manager-fd-treeui.patch"
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-manager-fd-ksu.patch"
           fi
 
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-su-trace ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
             git -C "$GITHUB_WORKSPACE/kernel" apply "$patches/l2-su-trace-treeui.patch"
             git -C "$GITHUB_WORKSPACE/KernelSU-Next" apply "$patches/l2-su-trace-ksu.patch"
+          fi
+
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
+            git -C "$GITHUB_WORKSPACE/kernel" apply "$patches/l2-su-access.patch"
           fi
 
       - name: Verify sibling layout and kernelsu symlink
@@ -198,38 +203,38 @@ jobs:
           case "$GITHUB_REF_NAME" in
             ci/ksu-read-only) level=1 ;;
             ci/ksu-l2-group) level=2 ;;
-            ci/ksu-read-exec|ci/ksu-exec-no-sepolicy|ci/ksu-native-proc-attr|ci/ksu-native-selinux-transaction|ci/ksu-second-stage-policy-only|ci/ksu-avc-seqno-sync|ci/ksu-second-stage-cache-sid|ci/ksu-second-stage-setup-cred|ci/ksu-index-policy-types|ci/ksu-reboot-hook|ci/ksu-manager-trace|ci/ksu-manager-fd|ci/ksu-su-trace) level=3 ;;
+            ci/ksu-read-exec|ci/ksu-exec-no-sepolicy|ci/ksu-native-proc-attr|ci/ksu-native-selinux-transaction|ci/ksu-second-stage-policy-only|ci/ksu-avc-seqno-sync|ci/ksu-second-stage-cache-sid|ci/ksu-second-stage-setup-cred|ci/ksu-index-policy-types|ci/ksu-reboot-hook|ci/ksu-manager-trace|ci/ksu-manager-fd|ci/ksu-su-trace|ci/ksu-su-access) level=3 ;;
             *) exit 1 ;;
           esac
           echo "KSU_DIAG_LEVEL=$level" >> "$GITHUB_ENV"
           scripts/config --enable KSU_DIAG_INIT_ONLY --set-val KSU_DIAG_MANUAL_LEVEL "$level"
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-exec-no-sepolicy || "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-exec-no-sepolicy || "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_SKIP_SECOND_STAGE_SELINUX
           else
             scripts/config --undefine KSU_DIAG_SKIP_SECOND_STAGE_SELINUX
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_SKIP_PROC_ATTR_HOOK
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_SKIP_SELINUX_TRANSACTION_HOOK
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_SECOND_STAGE_POLICY_ONLY
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_SYNC_AVC_SEQNO
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_SECOND_STAGE_CACHE_SID
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_SECOND_STAGE_SETUP_CRED
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             scripts/config --enable KSU_DIAG_INDEX_NEW_POLICY_TYPES
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
             scripts/config --enable KSU_DIAG_ENABLE_REBOOT_HOOK
           fi
           make olddefconfig
@@ -264,7 +269,7 @@ jobs:
           grep -x "CONFIG_KSU_DIAG_MANUAL_LEVEL=$KSU_DIAG_LEVEL" .config
           grep -E ' [tT] kernelsu_init$' System.map
           grep -E ' __initcall_kernelsu_init[0-9]' System.map
-          aarch64-linux-android-nm -u fs/exec.o fs/read_write.o fs/stat.o fs/compat.o drivers/input/input.o kernel/reboot.o kernel/sys.o > l1-manual-refs.txt
+          aarch64-linux-android-nm -u fs/exec.o fs/open.o fs/read_write.o fs/stat.o fs/compat.o drivers/input/input.o kernel/reboot.o kernel/sys.o > l1-manual-refs.txt
           awk '$1 == "U" && $2 ~ /^ksu_handle_/ { print $2 }' l1-manual-refs.txt | sort -u > actual-hooks.txt
           echo ksu_handle_sys_read > expected-hooks.txt
           if [ "$KSU_DIAG_LEVEL" -ge 2 ]; then
@@ -273,12 +278,15 @@ jobs:
           if [ "$KSU_DIAG_LEVEL" = 2 ]; then
             printf '%s\n' ksu_handle_newfstat_ret ksu_handle_compat_newfstat_ret ksu_handle_fstat64_ret >> expected-hooks.txt
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
             grep -x 'CONFIG_KSU_DIAG_ENABLE_REBOOT_HOOK=y' .config
             echo ksu_handle_sys_reboot >> expected-hooks.txt
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
             echo ksu_handle_manager_fd >> expected-hooks.txt
+          fi
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-su-access ]]; then
+            echo ksu_handle_faccessat >> expected-hooks.txt
           fi
           sort -o expected-hooks.txt expected-hooks.txt
           diff -u expected-hooks.txt actual-hooks.txt
@@ -290,7 +298,7 @@ jobs:
           fi
           grep -F 'KernelSU-Next version: 33329' build-l2.log
           echo "KSU initcall linked. Only expected manual references are present and KSU LSM registration is inactive."
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-exec-no-sepolicy || "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-exec-no-sepolicy || "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             grep -x 'CONFIG_KSU_DIAG_SKIP_SECOND_STAGE_SELINUX=y' .config
             grep -E ' [tT] ksu_initialize_selinux_tw_func$' System.map
             aarch64-linux-android-objdump -dr drivers/kernelsu/runtime/ksud_integration.o > ksud-disassembly.txt
@@ -302,14 +310,14 @@ jobs:
               echo "::error::Unexpected second-stage setup call"
               exit 1
             fi
-            if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+            if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
               grep -x 'CONFIG_KSU_DIAG_SECOND_STAGE_POLICY_ONLY=y' .config
               grep -w apply_kernelsu_rules second-stage-callback.txt
-              if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+              if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
                 grep -x 'CONFIG_KSU_DIAG_SECOND_STAGE_CACHE_SID=y' .config
                 grep -w cache_sid second-stage-callback.txt
                 grep -aFq 'KSU diagnostic: second_stage cache_sid returned' arch/arm64/boot/Image
-                if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+                if [[ "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
                   grep -x 'CONFIG_KSU_DIAG_SECOND_STAGE_SETUP_CRED=y' .config
                   grep -w setup_ksu_cred second-stage-callback.txt
                   grep -aFq 'KSU diagnostic: second_stage setup_ksu_cred returned' arch/arm64/boot/Image
@@ -330,7 +338,7 @@ jobs:
               grep -aFq 'KSU diagnostic: second_stage SELinux setup skipped' arch/arm64/boot/Image
             fi
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-proc-attr || "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             grep -x 'CONFIG_KSU_DIAG_SKIP_PROC_ATTR_HOOK=y' .config
             if grep -Eq ' [tT] ksu_proc_pid_attr_write([.]|$)' System.map; then
               echo "::error::KSU proc attr/current wrapper is still linked"
@@ -338,7 +346,7 @@ jobs:
             fi
             grep -aFq 'KSU diagnostic: native proc attr/current handler retained' arch/arm64/boot/Image
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-native-selinux-transaction || "$GITHUB_REF_NAME" = ci/ksu-second-stage-policy-only || "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             grep -x 'CONFIG_KSU_DIAG_SKIP_SELINUX_TRANSACTION_HOOK=y' .config
             if grep -Eq ' [tT] ksu_sel_write([.]|$)' System.map; then
               echo "::error::KSU SELinux context/access wrapper is still linked"
@@ -346,14 +354,14 @@ jobs:
             fi
             grep -aFq 'KSU diagnostic: native SELinux context/access handlers retained' arch/arm64/boot/Image
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-avc-seqno-sync || "$GITHUB_REF_NAME" = ci/ksu-second-stage-cache-sid || "$GITHUB_REF_NAME" = ci/ksu-second-stage-setup-cred || "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             grep -x 'CONFIG_KSU_DIAG_SYNC_AVC_SEQNO=y' .config
             grep -E ' T ksu_treeui_next_policy_seqno$' System.map
             aarch64-linux-android-nm -u drivers/kernelsu/selinux/rules.o > avc-sync-refs.txt
             grep -E ' U ksu_treeui_next_policy_seqno$' avc-sync-refs.txt
             grep -aFq 'KSU diagnostic: AVC synchronized to policy seqno' arch/arm64/boot/Image
           fi
-          if [[ "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace ) ]]; then
+          if [[ "$GITHUB_REF_NAME" = ci/ksu-index-policy-types || ( "$GITHUB_REF_NAME" = ci/ksu-reboot-hook || "$GITHUB_REF_NAME" = ci/ksu-manager-trace || "$GITHUB_REF_NAME" = ci/ksu-manager-fd || "$GITHUB_REF_NAME" = ci/ksu-su-trace || "$GITHUB_REF_NAME" = ci/ksu-su-access ) ]]; then
             grep -x 'CONFIG_KSU_DIAG_INDEX_NEW_POLICY_TYPES=y' .config
             grep -aFq 'KSU diagnostic: indexed policy type' arch/arm64/boot/Image
           fi
